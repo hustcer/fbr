@@ -7,17 +7,17 @@
 /// room for a whole 32-bit load (`bits_avail <= 23`, `23 + 32 = 55 < 64`).
 priv struct BrotliBitReader {
   buf : FixedArray[Byte]
-  mut byte_pos : Int
-  byte_end : Int
+  mut byte_pos : Int32
+  byte_end : Int32
   mut bit_buf : UInt64
-  mut bits_avail : Int
+  mut bits_avail : Int32
 }
 
 ///|
 fn BrotliBitReader::new(
   buf : FixedArray[Byte],
-  offset : Int,
-  length : Int,
+  offset : Int32,
+  length : Int32,
 ) -> BrotliBitReader {
   {
     buf,
@@ -56,7 +56,7 @@ fn BrotliBitReader::with_buffer(
 ///|
 fn BrotliBitReader::refill_to(
   self : BrotliBitReader,
-  n : Int,
+  n : Int32,
 ) -> Unit raise @common.FbrError {
   if self.bits_avail >= n {
     return
@@ -95,7 +95,7 @@ fn BrotliBitReader::refill_to(
 /// Pre-computed low-`n` bit masks indexed by `n` (0..=32). Allows
 /// `brotli_low_mask(n)` to be a single array load instead of a branched
 /// shift, which removes a measurable slice from the Huffman hot path.
-let brotli_low_mask_lut : FixedArray[UInt] = [
+let brotli_low_mask_lut : FixedArray[UInt32] = [
   0U, 0x1U, 0x3U, 0x7U, 0xfU, 0x1fU, 0x3fU, 0x7fU, 0xffU, 0x1ffU, 0x3ffU, 0x7ffU,
   0xfffU, 0x1fffU, 0x3fffU, 0x7fffU, 0xffffU, 0x1ffffU, 0x3ffffU, 0x7ffffU, 0xfffffU,
   0x1fffffU, 0x3fffffU, 0x7fffffU, 0xffffffU, 0x1ffffffU, 0x3ffffffU, 0x7ffffffU,
@@ -103,15 +103,15 @@ let brotli_low_mask_lut : FixedArray[UInt] = [
 ]
 
 ///|
-fn brotli_low_mask(n : Int) -> UInt {
+fn brotli_low_mask(n : Int32) -> UInt32 {
   brotli_low_mask_lut[n]
 }
 
 ///|
 fn BrotliBitReader::peek_bits(
   self : BrotliBitReader,
-  n : Int,
-) -> UInt raise @common.FbrError {
+  n : Int32,
+) -> UInt32 raise @common.FbrError {
   if n < 0 || n > 24 {
     raise @common.fbr_err(
       BrotliInvalidMetablock,
@@ -125,7 +125,7 @@ fn BrotliBitReader::peek_bits(
 ///|
 fn BrotliBitReader::drop_bits(
   self : BrotliBitReader,
-  n : Int,
+  n : Int32,
 ) -> Unit raise @common.FbrError {
   if n < 0 || n > self.bits_avail {
     raise @common.fbr_err(
@@ -140,8 +140,8 @@ fn BrotliBitReader::drop_bits(
 ///|
 fn BrotliBitReader::take_bits(
   self : BrotliBitReader,
-  n : Int,
-) -> UInt raise @common.FbrError {
+  n : Int32,
+) -> UInt32 raise @common.FbrError {
   let value = self.peek_bits(n)
   self.drop_bits(n)
   value
@@ -167,8 +167,8 @@ fn BrotliBitReader::align_to_byte(
 fn BrotliBitReader::take_bytes(
   self : BrotliBitReader,
   out : FixedArray[Byte],
-  offset : Int,
-  length : Int,
+  offset : Int32,
+  length : Int32,
 ) -> Unit raise @common.FbrError {
   self.align_to_byte()
   if offset < 0 || length < 0 || offset > out.length() - length {

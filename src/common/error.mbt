@@ -83,7 +83,7 @@ pub(all) suberror FbrError {
 }
 
 ///|
-pub fn fbr_error_code_to_int(code : FbrErrorCode) -> Int {
+pub fn fbr_error_code_to_int(code : FbrErrorCode) -> Int32 {
   match code {
     UnexpectedEOF => 0
     InvalidUTF8 => 1
@@ -102,7 +102,7 @@ pub fn fbr_error_code_to_int(code : FbrErrorCode) -> Int {
 }
 
 ///|
-pub fn fbr_err(code : FbrErrorCode, msg? : String = "") -> FbrError {
+pub fn fbr_err(code : FbrErrorCode, msg~ : String = "") -> FbrError {
   let message = if msg != "" {
     msg
   } else {

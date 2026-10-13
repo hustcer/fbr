@@ -934,7 +934,7 @@ test "brotli_sync q10 bounded shortest-path candidate roundtrips" {
   let config = brotli_four_byte_hash_config(
     brotli_high_quality_hash_config_for_quality(10),
   )
-  let distance_cache : FixedArray[Int] = [4, 11, 15, 16]
+  let distance_cache : FixedArray[Int32] = [4, 11, 15, 16]
   match
     brotli_build_bounded_shortest_path_command_candidate(
       input, config, 0, 22, distance_cache,
@@ -986,9 +986,9 @@ test "brotli_sync q10 bounded shortest-path enumerates multiple matches" {
     ),
   )
   let previous = brotli_previous_match_positions(input, config)
-  let distance_cache : FixedArray[Int] = [4, 11, 15, 16]
-  let lengths : Array[Int] = []
-  let distances : Array[Int] = []
+  let distance_cache : FixedArray[Int32] = [4, 11, 15, 16]
+  let lengths : Array[Int32] = []
+  let distances : Array[Int32] = []
   brotli_bounded_previous_hash_matches_flat(
     input, previous, 14, config, distance_cache, lengths, distances,
   )
@@ -1034,8 +1034,8 @@ test "brotli_sync q10 bounded suffix tree enumerates matches" {
 
 ///|
 test "brotli_sync q10 bounded shortest-path costs recent distances" {
-  let cached : FixedArray[Int] = [4, 11, 15, 16]
-  let uncached : FixedArray[Int] = [11, 15, 16, 20]
+  let cached : FixedArray[Int32] = [4, 11, 15, 16]
+  let uncached : FixedArray[Int32] = [11, 15, 16, 20]
   let model = brotli_bounded_shortest_path_default_cost_model()
   assert_true(
     brotli_bounded_shortest_path_copy_cost(8, 4, 64, cached, model) <
@@ -1184,7 +1184,7 @@ test "brotli_sync q2 through q9 allow two-mebibyte chunks" {
 
 ///|
 test "brotli_sync encoder uses distance-cache short codes" {
-  let distance_cache : FixedArray[Int] = [4, 11, 15, 16]
+  let distance_cache : FixedArray[Int32] = [4, 11, 15, 16]
   inspect(brotli_compute_distance_code(4, 64, distance_cache), content="0")
   inspect(brotli_compute_distance_code(11, 64, distance_cache), content="1")
   inspect(brotli_compute_distance_code(15, 64, distance_cache), content="2")
@@ -1201,7 +1201,7 @@ test "brotli_sync encoder uses distance-cache short codes" {
   brotli_update_distance_cache(distance_cache, 11, 1)
   inspect(distance_cache[0], content="11")
   inspect(distance_cache[1], content="4")
-  let carried_cache : FixedArray[Int] = [8, 4, 11, 15]
+  let carried_cache : FixedArray[Int32] = [8, 4, 11, 15]
   let repeated : FixedArray[Byte] = [
     b'a', b'b', b'c', b'd', b'a', b'b', b'c', b'd', b'a', b'b', b'c', b'd',
   ]
@@ -1224,9 +1224,9 @@ test "brotli_sync encoder uses distance-cache short codes" {
 
 ///|
 fn brotli_reference_command_prefix_for_mode(
-  insert_length : Int,
-  copy_length : Int,
-  mode : Int,
+  insert_length : Int32,
+  copy_length : Int32,
+  mode : Int32,
 ) -> BrotliCommandPrefix raise FbrError {
   for symbol in 0..<@common.brotli_num_command_symbols {
     let info = @common.brotli_command_info(symbol)
@@ -1262,9 +1262,9 @@ fn brotli_reference_command_prefix_for_mode(
 
 ///|
 fn assert_command_prefix_matches_reference(
-  insert_length : Int,
-  copy_length : Int,
-  mode : Int,
+  insert_length : Int32,
+  copy_length : Int32,
+  mode : Int32,
 ) -> Unit raise {
   let direct_result = capture_fbr_result(() => {
     brotli_command_prefix_for_mode(insert_length, copy_length, mode)
@@ -1340,7 +1340,7 @@ test "brotli_sync matcher probes distance-cache candidates" {
   ]
   let config = brotli_high_quality_hash_config_for_quality(9)
   let previous = brotli_previous_match_positions(input, config)
-  let distance_cache : FixedArray[Int] = [6, 11, 15, 16]
+  let distance_cache : FixedArray[Int32] = [6, 11, 15, 16]
   let (length, distance) = brotli_longest_previous_hash_match_with_cache(
     input, previous, 6, config, distance_cache,
   )
@@ -1376,7 +1376,7 @@ test "brotli matcher keeps longer chain match past boundary pre-check" {
   let previous = brotli_previous_match_positions(input, config)
   // All cache distances exceed the position, so no distance-cache candidate
   // qualifies; the result is determined purely by the hash chain.
-  let distance_cache : FixedArray[Int] = [100, 100, 100, 100]
+  let distance_cache : FixedArray[Int32] = [100, 100, 100, 100]
   let (length, distance) = brotli_longest_previous_hash_match_with_cache(
     input, previous, 32, config, distance_cache,
   )
@@ -1549,8 +1549,8 @@ test "brotli_sync q2 keeps alternate hash candidates exact-costed" {
     None => fail("expected three-byte hash candidate")
   }
   let previous = brotli_previous_match_positions(input, natural)
-  let cache_a : FixedArray[Int] = [4, 11, 15, 16]
-  let cache_b : FixedArray[Int] = [4, 11, 15, 16]
+  let cache_a : FixedArray[Int32] = [4, 11, 15, 16]
+  let cache_b : FixedArray[Int32] = [4, 11, 15, 16]
   let commands_a = match
     brotli_build_simple_lz77_commands_with_distance_cache(
       input, natural, cache_a,
@@ -1866,7 +1866,7 @@ fn assert_roundtrip_bytes(
 }
 
 ///|
-fn make_periodic_chunk(length : Int) -> FixedArray[Byte] {
+fn make_periodic_chunk(length : Int32) -> FixedArray[Byte] {
   let input = FixedArray::make(length, b'\x00')
   let pattern : FixedArray[Byte] = [
     b'm', b'o', b'o', b'n', b'b', b'i', b't', b'-', b'b', b'r', b'o', b't', b'l',
@@ -1944,7 +1944,7 @@ test "small standard chunk tries literal-only candidate and round-trips" {
     state = (state * 73 + 41) % 9973
     input[i] = (32 + state % 95).to_byte()
   }
-  let distance_cache : FixedArray[Int] = [4, 11, 15, 16]
+  let distance_cache : FixedArray[Int32] = [4, 11, 15, 16]
   let candidate = brotli_try_compressed_chunk(
     input,
     brotli_hash_config_for_quality(4),
@@ -2001,7 +2001,7 @@ test "brotli_sync q10 standard path handles dictionary-heavy text" {
 ///|
 test "brotli_try_compressed_chunk exercises standard quality candidate matrix" {
   let input = make_periodic_chunk(12_000)
-  let q2_cache : FixedArray[Int] = [4, 11, 15, 16]
+  let q2_cache : FixedArray[Int32] = [4, 11, 15, 16]
   let q2_candidate = brotli_try_compressed_chunk(
     input,
     brotli_hash_config_for_quality(2),
@@ -2022,7 +2022,7 @@ test "brotli_try_compressed_chunk exercises standard quality candidate matrix" {
   assert_roundtrip_bytes(input, q2_writer.finish())
 
   for quality in [4, 6, 8, 9, 10] {
-    let distance_cache : FixedArray[Int] = [4, 11, 15, 16]
+    let distance_cache : FixedArray[Int32] = [4, 11, 15, 16]
     let candidate = brotli_try_compressed_chunk(
       input,
       brotli_hash_config_for_quality(quality),
@@ -2052,7 +2052,7 @@ test "brotli_try_compressed_chunk returns none for incompressible chunks" {
     state = state * 1664525 + 1013904223
     input[i] = ((state >> 16) & 0xff).to_byte()
   }
-  let distance_cache : FixedArray[Int] = [4, 11, 15, 16]
+  let distance_cache : FixedArray[Int32] = [4, 11, 15, 16]
   let candidate = brotli_try_compressed_chunk(
     input,
     brotli_hash_config_for_quality(4),
@@ -2149,8 +2149,8 @@ test "hash match helpers cover four-byte and malformed previous-table paths" {
 
   let previous4 = brotli_previous_match_positions(data, config4)
   assert_eq(previous4[6], 0)
-  let lengths : Array[Int] = []
-  let distances : Array[Int] = []
+  let lengths : Array[Int32] = []
+  let distances : Array[Int32] = []
   brotli_bounded_previous_hash_matches_flat(
     data,
     previous4,
@@ -2164,8 +2164,8 @@ test "hash match helpers cover four-byte and malformed previous-table paths" {
   assert_eq(distances[0], 6)
 
   let malformed_previous = FixedArray::make(1, -1)
-  let no_lengths : Array[Int] = []
-  let no_distances : Array[Int] = []
+  let no_lengths : Array[Int32] = []
+  let no_distances : Array[Int32] = []
   brotli_bounded_previous_hash_matches_flat(
     data,
     malformed_previous,
@@ -2180,8 +2180,8 @@ test "hash match helpers cover four-byte and malformed previous-table paths" {
 
 ///|
 test "bounded hash match recorder keeps the longest match per distance" {
-  let lengths : Array[Int] = []
-  let distances : Array[Int] = []
+  let lengths : Array[Int32] = []
+  let distances : Array[Int32] = []
   brotli_record_flat_hash_match(lengths, distances, 0, 3, 4, 4)
   assert_eq(lengths.length(), 0)
   brotli_record_flat_hash_match(lengths, distances, 0, 4, 4, 4)

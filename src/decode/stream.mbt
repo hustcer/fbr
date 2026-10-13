@@ -8,11 +8,11 @@ pub(all) struct UnbrotliStream {
   mut ondata : @common.FbrStreamHandler?
   priv opts : UnbrotliOptions
   priv mut input : FixedArray[Byte]
-  priv mut input_seen : Int
+  priv mut input_seen : Int32
   priv mut reader : BrotliBitReader?
   priv mut output : BrotliOutputBuilder
   priv mut state : BrotliDecoderState?
-  priv mut emitted_len : Int
+  priv mut emitted_len : Int32
   priv mut header_read : Bool
   priv mut finished : Bool
 }
@@ -20,7 +20,7 @@ pub(all) struct UnbrotliStream {
 ///|
 /// Create a Brotli decompression stream.
 pub fn UnbrotliStream::new(
-  opts? : UnbrotliOptions = UnbrotliOptions::default(),
+  opts~ : UnbrotliOptions = UnbrotliOptions::default(),
 ) -> UnbrotliStream {
   let stream_opts = {
     out: None,
@@ -55,7 +55,7 @@ pub fn UnbrotliStream::set_ondata(
 pub fn UnbrotliStream::push(
   self : UnbrotliStream,
   chunk : FixedArray[Byte],
-  final_? : Bool = false,
+  final_~ : Bool = false,
 ) -> Unit raise @common.FbrError {
   if self.finished {
     if chunk.length() > 0 {

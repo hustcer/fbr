@@ -6,13 +6,13 @@
 ///|
 /// Recursively get max depth and assign code lengths using implicit array tree
 fn ln_node(
-  node_idx : Int,
-  s_arr : FixedArray[Int],
-  l_arr : FixedArray[Int],
-  r_arr : FixedArray[Int],
-  lengths : FixedArray[Int],
-  d : Int,
-) -> Int {
+  node_idx : Int32,
+  s_arr : FixedArray[Int32],
+  l_arr : FixedArray[Int32],
+  r_arr : FixedArray[Int32],
+  lengths : FixedArray[Int32],
+  d : Int32,
+) -> Int32 {
   if s_arr[node_idx] == -1 {
     let left = l_arr[node_idx]
     let right = r_arr[node_idx]
@@ -38,22 +38,22 @@ fn ln_node(
 }
 
 ///|
-let h_tree_s_pool : Array[FixedArray[Int]] = []
+let h_tree_s_pool : Array[FixedArray[Int32]] = []
 
 ///|
-let h_tree_f_pool : Array[FixedArray[Int]] = []
+let h_tree_f_pool : Array[FixedArray[Int32]] = []
 
 ///|
-let h_tree_l_pool : Array[FixedArray[Int]] = []
+let h_tree_l_pool : Array[FixedArray[Int32]] = []
 
 ///|
-let h_tree_r_pool : Array[FixedArray[Int]] = []
+let h_tree_r_pool : Array[FixedArray[Int32]] = []
 
 ///|
 /// Create code lengths from a frequency table
 /// d: frequency table, mb: max allowed bits
 /// Returns (t: code lengths, l: max bits used)
-fn h_tree(d : FixedArray[Int], mb : Int) -> (FixedArray[Byte], Int) {
+fn h_tree(d : FixedArray[Int32], mb : Int32) -> (FixedArray[Byte], Int32) {
   let et : FixedArray[Byte] = FixedArray::make(0, b'\x00')
   let s_arr = match h_tree_s_pool.pop() {
     Some(arr) => arr
@@ -71,7 +71,7 @@ fn h_tree(d : FixedArray[Int], mb : Int) -> (FixedArray[Byte], Int) {
     Some(arr) => arr
     None => FixedArray::make(600, -1)
   }
-  let nodes : Array[Int] = []
+  let nodes : Array[Int32] = []
   let mut next_node_idx = 0
   for i in 0..<d.length() {
     if d[i] != 0 {
@@ -84,7 +84,7 @@ fn h_tree(d : FixedArray[Int], mb : Int) -> (FixedArray[Byte], Int) {
     }
   }
   let s = nodes.length()
-  let t2 : Array[Int] = []
+  let t2 : Array[Int32] = []
   for i in 0..<s {
     t2.push(nodes[i])
   }
@@ -161,7 +161,7 @@ fn h_tree(d : FixedArray[Int], mb : Int) -> (FixedArray[Byte], Int) {
     }
   }
   // Compute code lengths
-  let tr : FixedArray[Int] = FixedArray::make(max_sym + 1, 0)
+  let tr : FixedArray[Int32] = FixedArray::make(max_sym + 1, 0)
   let mut mbt = ln_node(nodes[i1 - 1], s_arr, l_arr, r_arr, tr, 0)
   if mbt > mb {
     // Limit code lengths to mb
@@ -222,7 +222,7 @@ fn h_tree(d : FixedArray[Int], mb : Int) -> (FixedArray[Byte], Int) {
 
 ///|
 /// Sum of `cf[i] * cl[i]` — the total bit cost of a code-length assignment.
-fn clen(cf : FixedArray[Int], cl : FixedArray[Byte]) -> Int {
+fn clen(cf : FixedArray[Int32], cl : FixedArray[Byte]) -> Int32 {
   let mut l = 0
   for i in 0..<cl.length() {
     if i < cf.length() {

@@ -1,22 +1,22 @@
 ///|
 priv struct BrotliHashConfig {
-  table_size : Int
-  table_mask : Int
-  hash_bytes : Int
-  max_match_checks : Int
-  max_match_length : Int
-  max_backward_distance : Int
-  min_match_length : Int
-  max_distance_cache_codes : Int
-  lazy_lookahead : Int
-  scan_step : Int
-  max_commands : Int
-  max_input_length : Int
-  min_copy_ratio_percent : Int
+  table_size : Int32
+  table_mask : Int32
+  hash_bytes : Int32
+  max_match_checks : Int32
+  max_match_length : Int32
+  max_backward_distance : Int32
+  min_match_length : Int32
+  max_distance_cache_codes : Int32
+  lazy_lookahead : Int32
+  scan_step : Int32
+  max_commands : Int32
+  max_input_length : Int32
+  min_copy_ratio_percent : Int32
   require_dense_match_density : Bool
-  density_sample_step : Int
-  density_required_numerator : Int
-  density_required_denominator : Int
+  density_sample_step : Int32
+  density_required_numerator : Int32
+  density_required_denominator : Int32
 }
 
 ///|
@@ -28,9 +28,9 @@ priv struct BrotliHashConfig {
 /// `cache[0]`/`cache[1]` delta variants in the same order Google probes
 /// them, so truncating the probe loop keeps identical candidate semantics.
 fn brotli_greedy_distance_cache_codes_for_quality(
-  quality : Int,
-  default_codes : Int,
-) -> Int {
+  quality : Int32,
+  default_codes : Int32,
+) -> Int32 {
   if quality >= 4 && quality <= 6 {
     4
   } else if quality >= 7 && quality <= 8 {
@@ -42,8 +42,8 @@ fn brotli_greedy_distance_cache_codes_for_quality(
 
 ///|
 fn brotli_hash_config_for_quality(
-  quality : Int,
-  window_bits? : Int = 22,
+  quality : Int32,
+  window_bits~ : Int32 = 22,
 ) -> BrotliHashConfig {
   {
     table_size: 32768,
@@ -70,8 +70,8 @@ fn brotli_hash_config_for_quality(
 
 ///|
 fn brotli_natural_hash_config_for_quality(
-  quality : Int,
-  window_bits? : Int = 22,
+  quality : Int32,
+  window_bits~ : Int32 = 22,
 ) -> BrotliHashConfig {
   let max_distance_cache_codes = if quality <= 2 {
     0
@@ -127,8 +127,8 @@ fn brotli_natural_hash_config_for_quality(
 
 ///|
 fn brotli_high_quality_hash_config_for_quality(
-  quality : Int,
-  window_bits? : Int = 22,
+  quality : Int32,
+  window_bits~ : Int32 = 22,
 ) -> BrotliHashConfig {
   // q10/q11: deeper search (256 checks, 131,072-entry table) to spend the
   // high-quality CPU budget on more candidate matches.
@@ -178,8 +178,8 @@ fn brotli_high_quality_hash_config_for_quality(
 
 ///|
 fn brotli_intermediate_hash_config_for_quality(
-  quality : Int,
-  window_bits? : Int = 22,
+  quality : Int32,
+  window_bits~ : Int32 = 22,
 ) -> BrotliHashConfig {
   let max_match_checks = if quality <= 4 {
     8
@@ -247,9 +247,9 @@ fn brotli_four_byte_hash_config(config : BrotliHashConfig) -> BrotliHashConfig {
 
 ///|
 fn brotli_greedy_lazy_lookahead_for_quality(
-  quality : Int,
-  default_lookahead : Int,
-) -> Int {
+  quality : Int32,
+  default_lookahead : Int32,
+) -> Int32 {
   if quality >= 4 && quality <= 8 {
     0
   } else {
@@ -258,15 +258,15 @@ fn brotli_greedy_lazy_lookahead_for_quality(
 }
 
 ///|
-fn brotli_hash_max_input_length(config : BrotliHashConfig) -> Int {
+fn brotli_hash_max_input_length(config : BrotliHashConfig) -> Int32 {
   config.max_input_length
 }
 
 ///|
 fn brotli_effective_max_commands(
   config : BrotliHashConfig,
-  data_length : Int,
-) -> Int {
+  data_length : Int32,
+) -> Int32 {
   // Profiles with a per-MiB budget scale it for larger chunks, so combining
   // two chunks does not discard a parse. q3 already budgets for all copies
   // in its largest supported block and needs no further scaling.
@@ -282,8 +282,8 @@ fn brotli_effective_max_commands(
 ///|
 fn brotli_count_unique_literals_up_to(
   data : FixedArray[Byte],
-  limit : Int,
-) -> Int {
+  limit : Int32,
+) -> Int32 {
   let seen = FixedArray::make(@common.brotli_num_literal_symbols, false)
   let mut count = 0
   for i in 0..<data.length() {
@@ -342,9 +342,9 @@ fn brotli_has_compressible_match_density(
 ///|
 fn brotli_match_hash(
   data : FixedArray[Byte],
-  position : Int,
+  position : Int32,
   config : BrotliHashConfig,
-) -> Int {
+) -> Int32 {
   if position + 2 >= data.length() ||
     (config.hash_bytes >= 4 && position + 3 >= data.length()) {
     0
@@ -370,7 +370,7 @@ fn brotli_match_hash(
 fn brotli_previous_match_positions(
   data : FixedArray[Byte],
   config : BrotliHashConfig,
-) -> FixedArray[Int] {
+) -> FixedArray[Int32] {
   let len = data.length()
   let previous = FixedArray::make(len, -1)
   let table = FixedArray::make(config.table_size, -1)
@@ -411,7 +411,7 @@ fn brotli_previous_match_positions(
 /// Index/delta pairs for Brotli's recent-distance short codes 0..15.
 /// `(base_index, delta)`: distance = `distance_cache[base_index] + delta`.
 /// Mirrors the if-else chain in `brotli_distance_cache_candidate`.
-let brotli_distance_cache_lookup : FixedArray[Int] = [
+let brotli_distance_cache_lookup : FixedArray[Int32] = [
   0, 0, // code 0: cache[0]
    1, 0, // code 1: cache[1]
    2, 0, // code 2: cache[2]
@@ -432,9 +432,9 @@ let brotli_distance_cache_lookup : FixedArray[Int] = [
 
 ///|
 fn brotli_distance_cache_candidate(
-  distance_cache : FixedArray[Int],
-  code : Int,
-) -> Int {
+  distance_cache : FixedArray[Int32],
+  code : Int32,
+) -> Int32 {
   let base_index = brotli_distance_cache_lookup[code * 2]
   let delta = brotli_distance_cache_lookup[code * 2 + 1]
   distance_cache[base_index] + delta
@@ -447,12 +447,12 @@ fn brotli_distance_cache_candidate(
 /// which walks every position of the input and cannot afford one
 /// `Array` (plus one struct per candidate) per position.
 fn brotli_record_flat_hash_match(
-  lengths : Array[Int],
-  distances : Array[Int],
-  start : Int,
-  length : Int,
-  distance : Int,
-  min_match_length : Int,
+  lengths : Array[Int32],
+  distances : Array[Int32],
+  start : Int32,
+  length : Int32,
+  distance : Int32,
+  min_match_length : Int32,
 ) -> Unit {
   if length < min_match_length || distance <= 0 {
     return
@@ -475,12 +475,12 @@ fn brotli_record_flat_hash_match(
 /// input reuse one pair of buffers and `clear()` them per position.
 fn brotli_bounded_previous_hash_matches_flat(
   data : FixedArray[Byte],
-  previous : FixedArray[Int],
-  position : Int,
+  previous : FixedArray[Int32],
+  position : Int32,
   config : BrotliHashConfig,
-  distance_cache : FixedArray[Int],
-  lengths : Array[Int],
-  distances : Array[Int],
+  distance_cache : FixedArray[Int32],
+  lengths : Array[Int32],
+  distances : Array[Int32],
 ) -> Unit {
   let start = lengths.length()
   let len = data.length()
@@ -489,7 +489,7 @@ fn brotli_bounded_previous_hash_matches_flat(
     return
   }
   let max_match_length = config.max_match_length
-  let max_distance = Int::min(position, config.max_backward_distance)
+  let max_distance = Int32::min(position, config.max_backward_distance)
   let b0 = data[position]
   let b1 = data[position + 1]
   let b2 = data[position + 2]
@@ -570,17 +570,17 @@ fn brotli_bounded_previous_hash_matches_flat(
 ///|
 fn brotli_longest_previous_hash_match_with_cache(
   data : FixedArray[Byte],
-  previous : FixedArray[Int],
-  position : Int,
+  previous : FixedArray[Int32],
+  position : Int32,
   config : BrotliHashConfig,
-  distance_cache : FixedArray[Int],
-) -> (Int, Int) {
+  distance_cache : FixedArray[Int32],
+) -> (Int32, Int32) {
   let len = data.length()
   if position + 3 >= len {
     return (0, 0)
   }
   let max_match_length = config.max_match_length
-  let max_distance = Int::min(position, config.max_backward_distance)
+  let max_distance = Int32::min(position, config.max_backward_distance)
   let b0 = data[position]
   let b1 = data[position + 1]
   let b2 = data[position + 2]

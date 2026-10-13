@@ -1,10 +1,10 @@
 ///|
 fn brotli_read_simple_huffman_code(
   reader : BrotliBitReader,
-  alphabet_size_max : Int,
-  alphabet_size_limit : Int,
-  root_bits : Int,
-) -> FixedArray[Int] raise @common.FbrError {
+  alphabet_size_max : Int32,
+  alphabet_size_limit : Int32,
+  root_bits : Int32,
+) -> FixedArray[Int32] raise @common.FbrError {
   let num_symbols_code = reader.take_bits(2).reinterpret_as_int()
   let num_symbols_to_read = num_symbols_code + 1
   let max_bits = @common.brotli_log2_floor_plus_one(alphabet_size_max - 1)
@@ -42,7 +42,7 @@ fn brotli_read_simple_huffman_code(
 ///|
 fn brotli_read_code_length_code_lengths(
   reader : BrotliBitReader,
-  skip : Int,
+  skip : Int32,
 ) -> FixedArray[Byte] raise @common.FbrError {
   let lengths = FixedArray::make(@common.brotli_num_code_length_codes, b'\x00')
   let mut num_codes = 0
@@ -80,8 +80,8 @@ fn brotli_read_code_length_code_lengths(
 ///|
 fn brotli_decode_symbol_code_lengths(
   reader : BrotliBitReader,
-  code_length_table : FixedArray[Int],
-  alphabet_size : Int,
+  code_length_table : FixedArray[Int32],
+  alphabet_size : Int32,
 ) -> FixedArray[Byte] raise @common.FbrError {
   let lengths = FixedArray::make(alphabet_size, b'\x00')
   let mut symbol = 0
@@ -169,10 +169,10 @@ fn brotli_decode_symbol_code_lengths(
 ///|
 fn brotli_read_complex_huffman_code(
   reader : BrotliBitReader,
-  marker : Int,
-  alphabet_size_limit : Int,
-  root_bits : Int,
-) -> FixedArray[Int] raise @common.FbrError {
+  marker : Int32,
+  alphabet_size_limit : Int32,
+  root_bits : Int32,
+) -> FixedArray[Int32] raise @common.FbrError {
   let code_length_code_lengths = brotli_read_code_length_code_lengths(
     reader, marker,
   )
@@ -190,10 +190,10 @@ fn brotli_read_complex_huffman_code(
 ///|
 fn brotli_read_huffman_code(
   reader : BrotliBitReader,
-  alphabet_size_max : Int,
-  alphabet_size_limit : Int,
-  root_bits : Int,
-) -> FixedArray[Int] raise @common.FbrError {
+  alphabet_size_max : Int32,
+  alphabet_size_limit : Int32,
+  root_bits : Int32,
+) -> FixedArray[Int32] raise @common.FbrError {
   let marker = reader.take_bits(2).reinterpret_as_int()
   if marker == 1 {
     brotli_read_simple_huffman_code(
@@ -209,9 +209,9 @@ fn brotli_read_huffman_code(
 ///|
 fn brotli_read_symbol(
   reader : BrotliBitReader,
-  table : FixedArray[Int],
-  root_bits : Int,
-) -> Int raise @common.FbrError {
+  table : FixedArray[Int32],
+  root_bits : Int32,
+) -> Int32 raise @common.FbrError {
   // Table entries are packed ints: code length in the low 16 bits (signed),
   // symbol / sub-table offset in the high 16 bits. Extraction is inlined as
   // shifts so the hot path never makes a call (the C backend at -O0 would not

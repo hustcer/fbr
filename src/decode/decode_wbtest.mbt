@@ -42,10 +42,10 @@ fn make_uncompressed_bomb_header() -> FixedArray[Byte] {
 ///|
 fn write_simple_one_symbol_huffman(
   encoded : FixedArray[Byte],
-  start : Int,
-  symbol : Int,
-  symbol_bits : Int,
-) -> Int {
+  start : Int32,
+  symbol : Int32,
+  symbol_bits : Int32,
+) -> Int32 {
   let mut pos = start
   wbits(encoded, pos, 1)
   pos += 2
@@ -59,10 +59,10 @@ fn write_simple_one_symbol_huffman(
 ///|
 fn write_trivial_compressed_header(
   encoded : FixedArray[Byte],
-  start : Int,
-  command_symbol : Int,
-  distance_symbol? : Int = 0,
-) -> Int {
+  start : Int32,
+  command_symbol : Int32,
+  distance_symbol~ : Int32 = 0,
+) -> Int32 {
   let mut pos = start
   wbits(encoded, pos, 0) // one literal block type
   pos += 1
@@ -86,8 +86,8 @@ fn write_trivial_compressed_header(
 ///|
 fn write_window10_final_metablock_header(
   encoded : FixedArray[Byte],
-  length : Int,
-) -> Int {
+  length : Int32,
+) -> Int32 {
   let mut pos = 0
   wbits(encoded, pos, 1) // WBITS: standard 10-bit window
   pos += 1
@@ -107,9 +107,9 @@ fn write_window10_final_metablock_header(
 
 ///|
 fn make_one_symbol_tree(
-  symbol : Int,
-  alphabet_size : Int,
-) -> FixedArray[Int] raise FbrError {
+  symbol : Int32,
+  alphabet_size : Int32,
+) -> FixedArray[Int32] raise FbrError {
   let lengths = FixedArray::make(alphabet_size, b'\x00')
   lengths[symbol] = b'\x01'
   brotli_build_huffman_table(lengths, alphabet_size, brotli_huffman_table_bits)
@@ -117,8 +117,8 @@ fn make_one_symbol_tree(
 
 ///|
 fn make_tree_group(
-  alphabet_size : Int,
-  trees : Array[FixedArray[Int]],
+  alphabet_size : Int32,
+  trees : Array[FixedArray[Int32]],
 ) -> BrotliHuffmanTreeGroup {
   ignore(alphabet_size)
   { trees, }
@@ -126,16 +126,16 @@ fn make_tree_group(
 
 ///|
 fn make_single_block_body_header(
-  command_symbol : Int,
-  distance_symbol : Int,
+  command_symbol : Int32,
+  distance_symbol : Int32,
 ) -> BrotliCompressedMetablockHeader raise FbrError {
-  let literal_trees : Array[FixedArray[Int]] = []
+  let literal_trees : Array[FixedArray[Int32]] = []
   literal_trees.push(make_one_symbol_tree(65, brotli_num_literal_symbols))
-  let command_trees : Array[FixedArray[Int]] = []
+  let command_trees : Array[FixedArray[Int32]] = []
   command_trees.push(
     make_one_symbol_tree(command_symbol, brotli_num_command_symbols),
   )
-  let distance_trees : Array[FixedArray[Int]] = []
+  let distance_trees : Array[FixedArray[Int32]] = []
   distance_trees.push(
     make_one_symbol_tree(
       distance_symbol,
@@ -641,7 +641,7 @@ test "brotli_command_info_table matches checked helper cases" {
 /// value-returning wrapper more convenient.
 fn brotli_read_command(
   reader : BrotliBitReader,
-  command_tree : FixedArray[Int],
+  command_tree : FixedArray[Int32],
 ) -> BrotliCommand raise @common.FbrError {
   let command = BrotliCommand::{
     insert_length: 0,
@@ -787,12 +787,12 @@ test "compressed body switches literal blocks" {
   for i in (1 << brotli_literal_context_bits)..<literal_map.length() {
     literal_map[i] = b'\x01'
   }
-  let literal_trees : Array[FixedArray[Int]] = []
+  let literal_trees : Array[FixedArray[Int32]] = []
   literal_trees.push(make_one_symbol_tree(65, brotli_num_literal_symbols))
   literal_trees.push(make_one_symbol_tree(66, brotli_num_literal_symbols))
-  let command_trees : Array[FixedArray[Int]] = []
+  let command_trees : Array[FixedArray[Int32]] = []
   command_trees.push(make_one_symbol_tree(16, brotli_num_command_symbols))
-  let distance_trees : Array[FixedArray[Int]] = []
+  let distance_trees : Array[FixedArray[Int32]] = []
   distance_trees.push(
     make_one_symbol_tree(0, brotli_distance_alphabet_size(0, 0, 24)),
   )
@@ -862,12 +862,12 @@ test "brotli literal context modes match reference categories" {
 test "compressed body selects literal tree by LSB context" {
   let literal_map = FixedArray::make(1 << brotli_literal_context_bits, b'\x00')
   literal_map[1] = b'\x01'
-  let literal_trees : Array[FixedArray[Int]] = []
+  let literal_trees : Array[FixedArray[Int32]] = []
   literal_trees.push(make_one_symbol_tree(65, brotli_num_literal_symbols))
   literal_trees.push(make_one_symbol_tree(66, brotli_num_literal_symbols))
-  let command_trees : Array[FixedArray[Int]] = []
+  let command_trees : Array[FixedArray[Int32]] = []
   command_trees.push(make_one_symbol_tree(16, brotli_num_command_symbols))
-  let distance_trees : Array[FixedArray[Int]] = []
+  let distance_trees : Array[FixedArray[Int32]] = []
   distance_trees.push(
     make_one_symbol_tree(0, brotli_distance_alphabet_size(0, 0, 24)),
   )
@@ -1443,7 +1443,7 @@ test "BrotliBlockTracker rejects invalid block switch state" {
 
 ///|
 test "brotli_read_symbol rejects EOF and uninitialized table entries" {
-  let one_bit_table : FixedArray[Int] = [
+  let one_bit_table : FixedArray[Int32] = [
     @common.brotli_huffman_code(1, 0),
     @common.brotli_huffman_code(1, 1),
   ]
@@ -1453,7 +1453,7 @@ test "brotli_read_symbol rejects EOF and uninitialized table entries" {
     "expected Huffman EOF",
   )
 
-  let root_empty : FixedArray[Int] = [
+  let root_empty : FixedArray[Int32] = [
     @common.brotli_huffman_code_empty,
     @common.brotli_huffman_code(1, 1),
   ]
@@ -1463,7 +1463,7 @@ test "brotli_read_symbol rejects EOF and uninitialized table entries" {
     "expected uninitialized root Huffman entry",
   )
 
-  let sub_empty : FixedArray[Int] = [
+  let sub_empty : FixedArray[Int32] = [
     @common.brotli_huffman_code(2, 2),
     @common.brotli_huffman_code(1, 1),
     @common.brotli_huffman_code_empty,
@@ -1592,15 +1592,15 @@ test "compressed body fast path decodes single-tree literals" {
   let literal_lengths = FixedArray::make(brotli_num_literal_symbols, b'\x00')
   literal_lengths[65] = b'\x01' // 'A', 1-bit code 0
   literal_lengths[66] = b'\x01' // 'B', 1-bit code 1
-  let literal_trees : Array[FixedArray[Int]] = []
+  let literal_trees : Array[FixedArray[Int32]] = []
   literal_trees.push(
     brotli_build_huffman_table(
       literal_lengths, brotli_num_literal_symbols, brotli_huffman_table_bits,
     ),
   )
-  let command_trees : Array[FixedArray[Int]] = []
+  let command_trees : Array[FixedArray[Int32]] = []
   command_trees.push(make_one_symbol_tree(24, brotli_num_command_symbols))
-  let distance_trees : Array[FixedArray[Int]] = []
+  let distance_trees : Array[FixedArray[Int32]] = []
   distance_trees.push(
     make_one_symbol_tree(0, brotli_distance_alphabet_size(0, 0, 24)),
   )
@@ -1662,12 +1662,12 @@ test "compressed body general path tracks context across literals" {
   // lookup and the register-tracked previous byte across context transitions.
   let literal_map = FixedArray::make(1 << brotli_literal_context_bits, b'\x00')
   literal_map[1] = b'\x01' // context 1 -> tree 1
-  let literal_trees : Array[FixedArray[Int]] = []
+  let literal_trees : Array[FixedArray[Int32]] = []
   literal_trees.push(make_one_symbol_tree(65, brotli_num_literal_symbols)) // 'A'
   literal_trees.push(make_one_symbol_tree(66, brotli_num_literal_symbols)) // 'B'
-  let command_trees : Array[FixedArray[Int]] = []
+  let command_trees : Array[FixedArray[Int32]] = []
   command_trees.push(make_one_symbol_tree(24, brotli_num_command_symbols)) // insert 3
-  let distance_trees : Array[FixedArray[Int]] = []
+  let distance_trees : Array[FixedArray[Int32]] = []
   distance_trees.push(
     make_one_symbol_tree(0, brotli_distance_alphabet_size(0, 0, 24)),
   )

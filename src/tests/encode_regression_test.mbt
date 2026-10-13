@@ -1,7 +1,7 @@
 ///|
 test "short matches respect the requested window at every quality" {
   let data = FixedArray::make(9600, b'\x00')
-  let mut state : UInt = 1
+  let mut state : UInt32 = 1
   for i in 0..<4800 {
     state = state * 1664525 + 1013904223
     data[i] = (state >> 24).reinterpret_as_int().to_byte()

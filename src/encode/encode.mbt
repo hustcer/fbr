@@ -1,49 +1,49 @@
 ///|
 priv struct BrotliBitWriter {
   buf : FixedArray[Byte]
-  mut bit_pos : Int
+  mut bit_pos : Int32
 }
 
 ///|
 priv struct BrotliCommandPrefix {
-  symbol : Int
-  insert_extra : Int
-  copy_extra : Int
-  insert_extra_bits : Int
-  copy_extra_bits : Int
+  symbol : Int32
+  insert_extra : Int32
+  copy_extra : Int32
+  insert_extra_bits : Int32
+  copy_extra_bits : Int32
 }
 
 ///|
 priv struct BrotliSingleCopyMatch {
-  insert_length : Int
-  copy_length : Int
-  distance : Int
-  literal_symbols : FixedArray[Int]
-  literal_symbol_count : Int
+  insert_length : Int32
+  copy_length : Int32
+  distance : Int32
+  literal_symbols : FixedArray[Int32]
+  literal_symbol_count : Int32
 }
 
 ///|
 priv struct BrotliLiteralSet {
-  symbols : FixedArray[Int]
-  count : Int
+  symbols : FixedArray[Int32]
+  count : Int32
 }
 
 ///|
 priv struct BrotliHuffmanSpec {
-  symbols : FixedArray[Int]
-  count : Int
+  symbols : FixedArray[Int32]
+  count : Int32
   code_lengths : FixedArray[Byte]
-  alphabet_size_max : Int
-  alphabet_size_limit : Int
+  alphabet_size_max : Int32
+  alphabet_size_limit : Int32
   simple : Bool
 }
 
 ///|
 priv struct BrotliEncodeCommand {
-  insert_start : Int
-  insert_length : Int
-  copy_length : Int
-  output_length : Int
+  insert_start : Int32
+  insert_length : Int32
+  copy_length : Int32
+  output_length : Int32
   has_copy : Bool
   command : BrotliCommandPrefix
   distance_prefix : BrotliCommandPrefix
@@ -52,25 +52,25 @@ priv struct BrotliEncodeCommand {
 ///|
 priv struct BrotliCommandCandidate {
   commands : Array[BrotliEncodeCommand]
-  distance_cache : FixedArray[Int]
+  distance_cache : FixedArray[Int32]
 }
 
 ///|
 priv struct BrotliCompressedChunk {
   writer : BrotliBitWriter
-  distance_cache : FixedArray[Int]
+  distance_cache : FixedArray[Int32]
 }
 
 ///|
-fn BrotliBitWriter::new(capacity : Int) -> BrotliBitWriter {
+fn BrotliBitWriter::new(capacity : Int32) -> BrotliBitWriter {
   { buf: FixedArray::make(capacity, b'\x00'), bit_pos: 0, }
 }
 
 ///|
 fn BrotliBitWriter::write_bits(
   self : BrotliBitWriter,
-  count : Int,
-  value : Int,
+  count : Int32,
+  value : Int32,
 ) -> Unit {
   let bit_pos = self.bit_pos
   let bit_index = bit_pos & 7
@@ -112,8 +112,8 @@ fn BrotliBitWriter::align_to_byte(self : BrotliBitWriter) -> Unit {
 fn BrotliBitWriter::write_bytes(
   self : BrotliBitWriter,
   data : FixedArray[Byte],
-  offset : Int,
-  length : Int,
+  offset : Int32,
+  length : Int32,
 ) -> Unit {
   self.align_to_byte()
   let byte_offset = self.bit_pos / 8
@@ -125,7 +125,7 @@ fn BrotliBitWriter::write_bytes(
 fn BrotliBitWriter::write_from_bits(
   self : BrotliBitWriter,
   data : FixedArray[Byte],
-  bit_count : Int,
+  bit_count : Int32,
 ) -> Unit {
   let mut pos = 0
   // Fast path: when the destination is byte-aligned, blit whole bytes
@@ -168,7 +168,7 @@ fn BrotliBitWriter::finish(self : BrotliBitWriter) -> FixedArray[Byte] {
 ///|
 fn brotli_encode_window_bits(
   writer : BrotliBitWriter,
-  window_bits : Int,
+  window_bits : Int32,
 ) -> Unit raise @common.FbrError {
   @common.brotli_validate_window_bits(window_bits)
   if window_bits == 16 {
@@ -192,7 +192,7 @@ fn brotli_encode_window_bits(
 }
 
 ///|
-fn brotli_metablock_mnibbles(length : Int) -> Int {
+fn brotli_metablock_mnibbles(length : Int32) -> Int32 {
   if length <= 1 << 16 {
     0
   } else if length <= 1 << 20 {
@@ -205,8 +205,8 @@ fn brotli_metablock_mnibbles(length : Int) -> Int {
 ///|
 fn brotli_write_length_nibbles(
   writer : BrotliBitWriter,
-  length : Int,
-  mnibbles : Int,
+  length : Int32,
+  mnibbles : Int32,
 ) -> Unit {
   let encoded = length - 1
   for i in 0..<(mnibbles + 4) {
@@ -217,7 +217,7 @@ fn brotli_write_length_nibbles(
 ///|
 fn brotli_write_metablock_header(
   writer : BrotliBitWriter,
-  length : Int,
+  length : Int32,
   is_last : Bool,
   is_uncompressed : Bool,
 ) -> Unit {
@@ -237,8 +237,8 @@ fn brotli_write_metablock_header(
 fn brotli_write_uncompressed_metablock(
   writer : BrotliBitWriter,
   data : FixedArray[Byte],
-  offset : Int,
-  length : Int,
+  offset : Int32,
+  length : Int32,
 ) -> Unit {
   brotli_write_metablock_header(writer, length, false, true)
   writer.write_bytes(data, offset, length)
@@ -251,7 +251,7 @@ fn brotli_write_final_empty_metablock(writer : BrotliBitWriter) -> Unit {
 }
 
 ///|
-fn brotli_encoded_capacity(input_len : Int) -> Int {
+fn brotli_encoded_capacity(input_len : Int32) -> Int32 {
   let blocks = if input_len == 0 {
     0
   } else {
@@ -264,8 +264,8 @@ fn brotli_encoded_capacity(input_len : Int) -> Int {
 ///|
 fn brotli_write_simple_one_symbol_huffman(
   writer : BrotliBitWriter,
-  symbol : Int,
-  symbol_bits : Int,
+  symbol : Int32,
+  symbol_bits : Int32,
 ) -> Unit {
   writer.write_bits(2, 1) // simple Huffman marker
   writer.write_bits(2, 0) // one symbol
@@ -275,9 +275,9 @@ fn brotli_write_simple_one_symbol_huffman(
 ///|
 fn brotli_write_simple_huffman(
   writer : BrotliBitWriter,
-  symbols : FixedArray[Int],
-  count : Int,
-  symbol_bits : Int,
+  symbols : FixedArray[Int32],
+  count : Int32,
+  symbol_bits : Int32,
 ) -> Unit {
   writer.write_bits(2, 1) // simple Huffman marker
   writer.write_bits(2, count - 1)
@@ -290,7 +290,7 @@ fn brotli_write_simple_huffman(
 }
 
 ///|
-fn brotli_write_var_len_uint8(writer : BrotliBitWriter, value : Int) -> Unit {
+fn brotli_write_var_len_uint8(writer : BrotliBitWriter, value : Int32) -> Unit {
   if value == 0 {
     writer.write_bits(1, 0)
   } else if value == 1 {
@@ -308,7 +308,7 @@ fn brotli_write_var_len_uint8(writer : BrotliBitWriter, value : Int) -> Unit {
 }
 
 ///|
-fn brotli_next_power_of_two(value : Int) -> Int {
+fn brotli_next_power_of_two(value : Int32) -> Int32 {
   let mut power = 1
   while power < value {
     power *= 2
@@ -318,9 +318,9 @@ fn brotli_next_power_of_two(value : Int) -> Int {
 
 ///|
 fn brotli_contains_symbol(
-  symbols : FixedArray[Int],
-  count : Int,
-  symbol : Int,
+  symbols : FixedArray[Int32],
+  count : Int32,
+  symbol : Int32,
 ) -> Bool {
   for i in 0..<count {
     if symbols[i] == symbol {
@@ -332,10 +332,10 @@ fn brotli_contains_symbol(
 
 ///|
 fn brotli_make_huffman_spec(
-  symbols : FixedArray[Int],
-  count : Int,
-  alphabet_size_max : Int,
-  alphabet_size_limit : Int,
+  symbols : FixedArray[Int32],
+  count : Int32,
+  alphabet_size_max : Int32,
+  alphabet_size_limit : Int32,
 ) -> BrotliHuffmanSpec raise @common.FbrError {
   if count <= 0 || count > alphabet_size_limit {
     raise @common.fbr_err(BrotliInvalidHuffman, msg="invalid encoder alphabet")
@@ -388,11 +388,11 @@ fn brotli_make_huffman_spec(
 
 ///|
 fn brotli_make_weighted_huffman_spec(
-  symbols : FixedArray[Int],
-  count : Int,
-  frequencies : FixedArray[Int],
-  alphabet_size_max : Int,
-  alphabet_size_limit : Int,
+  symbols : FixedArray[Int32],
+  count : Int32,
+  frequencies : FixedArray[Int32],
+  alphabet_size_max : Int32,
+  alphabet_size_limit : Int32,
 ) -> BrotliHuffmanSpec raise @common.FbrError {
   if count <= 4 {
     return brotli_make_huffman_spec(
@@ -493,8 +493,8 @@ fn brotli_make_weighted_huffman_spec(
 
 ///|
 fn brotli_find_fixed_prefix_payload(
-  value : Int,
-) -> (Int, Int) raise @common.FbrError {
+  value : Int32,
+) -> (Int32, Int32) raise @common.FbrError {
   for i in 0..<@common.brotli_code_length_prefix_value.length() {
     if @common.brotli_code_length_prefix_value[i] == value {
       let bits = @common.brotli_code_length_prefix_length[i]
@@ -510,8 +510,8 @@ fn brotli_find_fixed_prefix_payload(
 ///|
 fn brotli_huffman_payload_from_lengths(
   code_lengths : FixedArray[Byte],
-  alphabet_size : Int,
-  target : Int,
+  alphabet_size : Int32,
+  target : Int32,
 ) -> BrotliCommandPrefix raise @common.FbrError {
   if target < 0 || target >= alphabet_size {
     raise @common.fbr_err(BrotliInvalidHuffman, msg="target outside alphabet")
@@ -552,7 +552,7 @@ fn brotli_huffman_payload_from_lengths(
 }
 
 ///|
-fn brotli_complex_huffman_last_nonzero(spec : BrotliHuffmanSpec) -> Int {
+fn brotli_complex_huffman_last_nonzero(spec : BrotliHuffmanSpec) -> Int32 {
   let mut last_nonzero = 0
   for i in 0..<spec.alphabet_size_limit {
     if spec.code_lengths[i] != b'\x00' {
@@ -565,10 +565,10 @@ fn brotli_complex_huffman_last_nonzero(spec : BrotliHuffmanSpec) -> Int {
 ///|
 fn brotli_add_complex_code_length_symbols(
   spec : BrotliHuffmanSpec,
-  code_length_symbols : FixedArray[Int],
-  count : Int,
-  last_nonzero : Int,
-) -> Int {
+  code_length_symbols : FixedArray[Int32],
+  count : Int32,
+  last_nonzero : Int32,
+) -> Int32 {
   let mut count = count
   let mut symbol = 0
   while symbol <= last_nonzero {
@@ -614,7 +614,7 @@ fn brotli_write_complex_code_lengths(
   writer : BrotliBitWriter,
   spec : BrotliHuffmanSpec,
   code_length_code_lengths : FixedArray[Byte],
-  last_nonzero : Int,
+  last_nonzero : Int32,
 ) -> Unit raise @common.FbrError {
   let mut symbol = 0
   while symbol <= last_nonzero {
@@ -791,9 +791,9 @@ fn brotli_write_huffman_spec(
 
 ///|
 fn brotli_simple_huffman_payload(
-  symbols : FixedArray[Int],
-  count : Int,
-  target : Int,
+  symbols : FixedArray[Int32],
+  count : Int32,
+  target : Int32,
 ) -> BrotliCommandPrefix raise @common.FbrError {
   let table = @common.brotli_build_simple_huffman_table(
     symbols,
@@ -823,7 +823,7 @@ fn brotli_simple_huffman_payload(
 ///|
 fn brotli_huffman_spec_payload(
   spec : BrotliHuffmanSpec,
-  target : Int,
+  target : Int32,
 ) -> BrotliCommandPrefix raise @common.FbrError {
   if spec.simple {
     brotli_simple_huffman_payload(spec.symbols, spec.count, target)
@@ -895,7 +895,7 @@ fn brotli_huffman_payload_table(
 ///|
 fn brotli_collect_unique_literals(
   data : FixedArray[Byte],
-  length : Int,
+  length : Int32,
 ) -> BrotliLiteralSet? {
   let symbols = FixedArray::make(@common.brotli_num_literal_symbols, 0)
   let seen = FixedArray::make(@common.brotli_num_literal_symbols, false)
@@ -914,8 +914,8 @@ fn brotli_collect_unique_literals(
 ///|
 fn brotli_collect_unique_literals_range(
   data : FixedArray[Byte],
-  start : Int,
-  end : Int,
+  start : Int32,
+  end : Int32,
 ) -> BrotliLiteralSet? {
   let symbols = FixedArray::make(@common.brotli_num_literal_symbols, 0)
   let seen = FixedArray::make(@common.brotli_num_literal_symbols, false)
@@ -938,9 +938,9 @@ fn brotli_collect_unique_literals_range(
 ///|
 fn brotli_literal_frequencies_range(
   data : FixedArray[Byte],
-  start : Int,
-  end : Int,
-) -> FixedArray[Int] {
+  start : Int32,
+  end : Int32,
+) -> FixedArray[Int32] {
   let frequencies = FixedArray::make(@common.brotli_num_literal_symbols, 0)
   for i in start..<end {
     frequencies[data[i].to_int()] += 1
@@ -951,9 +951,9 @@ fn brotli_literal_frequencies_range(
 ///|
 fn brotli_split_literal_saving_bits_with_single(
   data : FixedArray[Byte],
-  split : Int,
-  single_bits : Int,
-) -> Int {
+  split : Int32,
+  single_bits : Int32,
+) -> Int32 {
   if split <= 0 || split >= data.length() {
     return 0
   }
@@ -978,7 +978,7 @@ fn brotli_split_literal_saving_bits_with_single(
 }
 
 ///|
-fn brotli_best_split_literal_point(data : FixedArray[Byte]) -> Int {
+fn brotli_best_split_literal_point(data : FixedArray[Byte]) -> Int32 {
   let all_frequencies = brotli_literal_frequencies_range(data, 0, data.length())
   let (all_lengths, _) = h_tree(
     all_frequencies, @common.brotli_huffman_max_code_length,
@@ -1011,7 +1011,7 @@ fn brotli_best_split_literal_point(data : FixedArray[Byte]) -> Int {
 ///|
 
 ///|
-fn brotli_command_literal_count(commands : Array[BrotliEncodeCommand]) -> Int {
+fn brotli_command_literal_count(commands : Array[BrotliEncodeCommand]) -> Int32 {
   let mut count = 0
   for i in 0..<commands.length() {
     count += commands[i].insert_length
@@ -1023,8 +1023,8 @@ fn brotli_command_literal_count(commands : Array[BrotliEncodeCommand]) -> Int {
 fn brotli_collect_command_literals_range(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-  start : Int,
-  end : Int,
+  start : Int32,
+  end : Int32,
 ) -> BrotliLiteralSet? {
   let symbols = FixedArray::make(@common.brotli_num_literal_symbols, 0)
   let seen = FixedArray::make(@common.brotli_num_literal_symbols, false)
@@ -1055,9 +1055,9 @@ fn brotli_collect_command_literals_range(
 fn brotli_command_literal_frequencies_range(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-  start : Int,
-  end : Int,
-) -> FixedArray[Int] {
+  start : Int32,
+  end : Int32,
+) -> FixedArray[Int32] {
   let frequencies = FixedArray::make(@common.brotli_num_literal_symbols, 0)
   let mut literal_index = 0
   for i in 0..<commands.length() {
@@ -1075,10 +1075,10 @@ fn brotli_command_literal_frequencies_range(
 ///|
 fn brotli_command_literal_utf8_context_tree(
   data : FixedArray[Byte],
-  position : Int,
-  initial_previous_byte_1 : Int,
-  initial_previous_byte_2 : Int,
-) -> Int raise @common.FbrError {
+  position : Int32,
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
+) -> Int32 raise @common.FbrError {
   let previous_byte_1 = if position > 0 {
     data[position - 1].to_int()
   } else {
@@ -1099,10 +1099,10 @@ fn brotli_command_literal_utf8_context_tree(
 ///|
 fn brotli_command_literal_utf8_context_tree4(
   data : FixedArray[Byte],
-  position : Int,
-  initial_previous_byte_1 : Int,
-  initial_previous_byte_2 : Int,
-) -> Int raise @common.FbrError {
+  position : Int32,
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
+) -> Int32 raise @common.FbrError {
   let previous_byte_1 = if position > 0 {
     data[position - 1].to_int()
   } else {
@@ -1123,10 +1123,10 @@ fn brotli_command_literal_utf8_context_tree4(
 ///|
 fn brotli_command_literal_utf8_context_tree8(
   data : FixedArray[Byte],
-  position : Int,
-  initial_previous_byte_1 : Int,
-  initial_previous_byte_2 : Int,
-) -> Int raise @common.FbrError {
+  position : Int32,
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
+) -> Int32 raise @common.FbrError {
   let previous_byte_1 = if position > 0 {
     data[position - 1].to_int()
   } else {
@@ -1147,10 +1147,10 @@ fn brotli_command_literal_utf8_context_tree8(
 ///|
 fn brotli_command_literal_utf8_context_tree16(
   data : FixedArray[Byte],
-  position : Int,
-  initial_previous_byte_1 : Int,
-  initial_previous_byte_2 : Int,
-) -> Int raise @common.FbrError {
+  position : Int32,
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
+) -> Int32 raise @common.FbrError {
   let previous_byte_1 = if position > 0 {
     data[position - 1].to_int()
   } else {
@@ -1172,13 +1172,13 @@ fn brotli_command_literal_utf8_context_tree16(
 fn brotli_collect_command_literals_and_frequencies_by_utf8_context16(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-  initial_previous_byte_1 : Int,
-  initial_previous_byte_2 : Int,
-) -> (Array[BrotliLiteralSet], Array[FixedArray[Int]])? raise @common.FbrError {
-  let symbols : Array[FixedArray[Int]] = []
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
+) -> (Array[BrotliLiteralSet], Array[FixedArray[Int32]])? raise @common.FbrError {
+  let symbols : Array[FixedArray[Int32]] = []
   let seen : Array[FixedArray[Bool]] = []
   let counts = FixedArray::make(16, 0)
-  let frequencies : Array[FixedArray[Int]] = []
+  let frequencies : Array[FixedArray[Int32]] = []
   for _ in 0..<16 {
     symbols.push(FixedArray::make(@common.brotli_num_literal_symbols, 0))
     seen.push(FixedArray::make(@common.brotli_num_literal_symbols, false))
@@ -1214,13 +1214,13 @@ fn brotli_collect_command_literals_and_frequencies_by_utf8_context16(
 fn brotli_collect_command_literals_and_frequencies_by_utf8_context8(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-  initial_previous_byte_1 : Int,
-  initial_previous_byte_2 : Int,
-) -> (Array[BrotliLiteralSet], Array[FixedArray[Int]], FixedArray[Byte])? raise @common.FbrError {
-  let symbols : Array[FixedArray[Int]] = []
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
+) -> (Array[BrotliLiteralSet], Array[FixedArray[Int32]], FixedArray[Byte])? raise @common.FbrError {
+  let symbols : Array[FixedArray[Int32]] = []
   let seen : Array[FixedArray[Bool]] = []
   let counts = FixedArray::make(8, 0)
-  let frequencies : Array[FixedArray[Int]] = []
+  let frequencies : Array[FixedArray[Int32]] = []
   let literal_trees = FixedArray::make(data.length(), b'\xff')
   for _ in 0..<8 {
     symbols.push(FixedArray::make(@common.brotli_num_literal_symbols, 0))
@@ -1258,13 +1258,13 @@ fn brotli_collect_command_literals_and_frequencies_by_utf8_context8(
 fn brotli_collect_command_literals_and_frequencies_by_utf8_context4(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-  initial_previous_byte_1 : Int,
-  initial_previous_byte_2 : Int,
-) -> (Array[BrotliLiteralSet], Array[FixedArray[Int]])? raise @common.FbrError {
-  let symbols : Array[FixedArray[Int]] = []
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
+) -> (Array[BrotliLiteralSet], Array[FixedArray[Int32]])? raise @common.FbrError {
+  let symbols : Array[FixedArray[Int32]] = []
   let seen : Array[FixedArray[Bool]] = []
   let counts = FixedArray::make(4, 0)
-  let frequencies : Array[FixedArray[Int]] = []
+  let frequencies : Array[FixedArray[Int32]] = []
   for _ in 0..<4 {
     symbols.push(FixedArray::make(@common.brotli_num_literal_symbols, 0))
     seen.push(FixedArray::make(@common.brotli_num_literal_symbols, false))
@@ -1300,13 +1300,13 @@ fn brotli_collect_command_literals_and_frequencies_by_utf8_context4(
 fn brotli_collect_command_literals_and_frequencies_by_utf8_context(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-  initial_previous_byte_1 : Int,
-  initial_previous_byte_2 : Int,
-) -> (Array[BrotliLiteralSet], Array[FixedArray[Int]])? raise @common.FbrError {
-  let symbols : Array[FixedArray[Int]] = []
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
+) -> (Array[BrotliLiteralSet], Array[FixedArray[Int32]])? raise @common.FbrError {
+  let symbols : Array[FixedArray[Int32]] = []
   let seen : Array[FixedArray[Bool]] = []
   let counts = FixedArray::make(2, 0)
-  let frequencies : Array[FixedArray[Int]] = []
+  let frequencies : Array[FixedArray[Int32]] = []
   for _ in 0..<2 {
     symbols.push(FixedArray::make(@common.brotli_num_literal_symbols, 0))
     seen.push(FixedArray::make(@common.brotli_num_literal_symbols, false))
@@ -1340,10 +1340,10 @@ fn brotli_collect_command_literals_and_frequencies_by_utf8_context(
 
 ///|
 fn brotli_two_tree_saving(
-  first_frequencies : FixedArray[Int],
-  second_frequencies : FixedArray[Int],
-  single_bits : Int,
-) -> Int {
+  first_frequencies : FixedArray[Int32],
+  second_frequencies : FixedArray[Int32],
+  single_bits : Int32,
+) -> Int32 {
   let (first_lengths, _) = h_tree(
     first_frequencies, @common.brotli_huffman_max_code_length,
   )
@@ -1369,9 +1369,9 @@ fn brotli_two_tree_saving(
 fn brotli_split_literal_freq_snapshots(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-  split_points : FixedArray[Int],
-  literal_count : Int,
-) -> FixedArray[Int] {
+  split_points : FixedArray[Int32],
+  literal_count : Int32,
+) -> FixedArray[Int32] {
   let alphabet = @common.brotli_num_literal_symbols
   let rows = split_points.length() + 1
   let snapshots = FixedArray::make(rows * alphabet, 0)
@@ -1415,14 +1415,14 @@ fn brotli_split_literal_freq_snapshots(
 fn brotli_best_command_literal_split_point(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-) -> Int {
+) -> Int32 {
   let literal_count = brotli_command_literal_count(commands)
   if literal_count < 2048 {
     return 0
   }
   // Try three evenly spaced split points (1/4, 1/2, 3/4); broader candidate
   // sets (eighths) did not pay for themselves on Silesia.
-  let split_points : FixedArray[Int] = [
+  let split_points : FixedArray[Int32] = [
     literal_count / 4,
     literal_count / 2,
     literal_count * 3 / 4,
@@ -1476,8 +1476,8 @@ fn brotli_best_command_literal_split_point(
 /// complete command stream.
 fn brotli_split_command_freq_snapshots(
   commands : Array[BrotliEncodeCommand],
-  split_points : FixedArray[Int],
-) -> FixedArray[Int] {
+  split_points : FixedArray[Int32],
+) -> FixedArray[Int32] {
   let alphabet = @common.brotli_num_command_symbols
   let rows = split_points.length() + 1
   let snapshots = FixedArray::make(rows * alphabet, 0)
@@ -1510,7 +1510,7 @@ fn brotli_split_command_freq_snapshots(
 }
 
 ///|
-fn brotli_histogram_payload_bits(frequencies : FixedArray[Int]) -> Int {
+fn brotli_histogram_payload_bits(frequencies : FixedArray[Int32]) -> Int32 {
   let mut nonzero = 0
   for i in 0..<frequencies.length() {
     if frequencies[i] > 0 {
@@ -1534,11 +1534,11 @@ fn brotli_histogram_payload_bits(frequencies : FixedArray[Int]) -> Int {
 ///|
 fn brotli_best_command_block_split_point(
   commands : Array[BrotliEncodeCommand],
-) -> Int {
+) -> Int32 {
   if commands.length() < 64 {
     return 0
   }
-  let split_points : FixedArray[Int] = [
+  let split_points : FixedArray[Int32] = [
     commands.length() / 4,
     commands.length() / 2,
     commands.length() * 3 / 4,
@@ -1581,7 +1581,7 @@ fn brotli_best_command_block_split_point(
 ///|
 fn brotli_command_distance_symbol_count(
   commands : Array[BrotliEncodeCommand],
-) -> Int {
+) -> Int32 {
   let mut count = 0
   for i in 0..<commands.length() {
     if brotli_command_uses_distance_symbol(commands[i]) {
@@ -1597,9 +1597,9 @@ fn brotli_command_distance_symbol_count(
 /// symbol; recent-distance short-code commands do not consume distance blocks.
 fn brotli_split_distance_freq_snapshots(
   commands : Array[BrotliEncodeCommand],
-  split_points : FixedArray[Int],
-  distance_count : Int,
-) -> FixedArray[Int] {
+  split_points : FixedArray[Int32],
+  distance_count : Int32,
+) -> FixedArray[Int32] {
   let alphabet = @common.brotli_distance_alphabet_size(0, 0, 24)
   let rows = split_points.length() + 1
   let snapshots = FixedArray::make(rows * alphabet, 0)
@@ -1639,12 +1639,12 @@ fn brotli_split_distance_freq_snapshots(
 ///|
 fn brotli_best_distance_block_split_point(
   commands : Array[BrotliEncodeCommand],
-) -> Int {
+) -> Int32 {
   let distance_count = brotli_command_distance_symbol_count(commands)
   if distance_count < 64 {
     return 0
   }
-  let split_points : FixedArray[Int] = [
+  let split_points : FixedArray[Int32] = [
     distance_count / 4,
     distance_count / 2,
     distance_count * 3 / 4,
@@ -1687,7 +1687,7 @@ fn brotli_best_distance_block_split_point(
 }
 
 ///|
-fn brotli_commands_copy_bytes(commands : Array[BrotliEncodeCommand]) -> Int {
+fn brotli_commands_copy_bytes(commands : Array[BrotliEncodeCommand]) -> Int32 {
   let mut total = 0
   for i in 0..<commands.length() {
     if commands[i].has_copy {
@@ -1711,8 +1711,8 @@ fn brotli_command_uses_distance_symbol(command : BrotliEncodeCommand) -> Bool {
 ///|
 fn brotli_suffix_is_copy(
   data : FixedArray[Byte],
-  insert_length : Int,
-  distance : Int,
+  insert_length : Int32,
+  distance : Int32,
 ) -> Bool {
   for i in insert_length..<data.length() {
     if data[i] != data[i - distance] {
@@ -1752,7 +1752,7 @@ fn brotli_find_single_copy_match(
 
 ///|
 fn brotli_distance_prefix_for_distance(
-  distance : Int,
+  distance : Int32,
 ) -> BrotliCommandPrefix raise @common.FbrError {
   if distance <= 0 {
     raise @common.fbr_err(BrotliInvalidDistance, msg="invalid Brotli distance")
@@ -1782,7 +1782,7 @@ fn brotli_distance_prefix_for_distance(
 
 ///|
 fn brotli_distance_prefix_for_code(
-  distance_code : Int,
+  distance_code : Int32,
 ) -> BrotliCommandPrefix raise @common.FbrError {
   if distance_code < 0 {
     raise @common.fbr_err(
@@ -1806,10 +1806,10 @@ fn brotli_distance_prefix_for_code(
 
 ///|
 fn brotli_compute_distance_code(
-  distance : Int,
-  max_distance : Int,
-  distance_cache : FixedArray[Int],
-) -> Int {
+  distance : Int32,
+  max_distance : Int32,
+  distance_cache : FixedArray[Int32],
+) -> Int32 {
   if distance <= max_distance {
     let distance_plus_3 = distance + 3
     let offset0 = distance_plus_3 - distance_cache[0]
@@ -1833,9 +1833,9 @@ fn brotli_compute_distance_code(
 
 ///|
 fn brotli_update_distance_cache(
-  distance_cache : FixedArray[Int],
-  distance : Int,
-  distance_code : Int,
+  distance_cache : FixedArray[Int32],
+  distance : Int32,
+  distance_code : Int32,
 ) -> Unit {
   if distance_code > 0 {
     distance_cache[3] = distance_cache[2]
@@ -1847,15 +1847,15 @@ fn brotli_update_distance_cache(
 
 ///|
 fn brotli_copy_distance_cache(
-  distance_cache : FixedArray[Int],
-) -> FixedArray[Int] {
+  distance_cache : FixedArray[Int32],
+) -> FixedArray[Int32] {
   [distance_cache[0], distance_cache[1], distance_cache[2], distance_cache[3]]
 }
 
 ///|
 fn brotli_commit_distance_cache(
-  target : FixedArray[Int],
-  source : FixedArray[Int],
+  target : FixedArray[Int32],
+  source : FixedArray[Int32],
 ) -> Unit {
   target[0] = source[0]
   target[1] = source[1]
@@ -1865,10 +1865,10 @@ fn brotli_commit_distance_cache(
 
 ///|
 fn brotli_add_unique_symbol(
-  symbols : FixedArray[Int],
-  count : Int,
-  symbol : Int,
-) -> Int {
+  symbols : FixedArray[Int32],
+  count : Int32,
+  symbol : Int32,
+) -> Int32 {
   for i in 0..<count {
     if symbols[i] == symbol {
       return count
@@ -1886,17 +1886,17 @@ let brotli_command_prefix_code_count = 24
 
 ///|
 fn brotli_command_prefix_table_index(
-  mode : Int,
-  insert_code : Int,
-  copy_code : Int,
-) -> Int {
+  mode : Int32,
+  insert_code : Int32,
+  copy_code : Int32,
+) -> Int32 {
   (mode * brotli_command_prefix_code_count + insert_code) *
   brotli_command_prefix_code_count +
   copy_code
 }
 
 ///|
-let brotli_command_prefix_table : FixedArray[Int] = {
+let brotli_command_prefix_table : FixedArray[Int32] = {
   let code_count = brotli_command_prefix_code_count
   let table = FixedArray::make(3 * code_count * code_count, -1)
   for symbol in 0..<@common.brotli_num_command_symbols {
@@ -1920,24 +1920,24 @@ let brotli_command_prefix_table : FixedArray[Int] = {
 }
 
 ///|
-let brotli_insert_length_offsets : FixedArray[Int] = [
+let brotli_insert_length_offsets : FixedArray[Int32] = [
   0, 1, 2, 3, 4, 5, 6, 8, 10, 14, 18, 26, 34, 50, 66, 98, 130, 194, 322, 578, 1090,
   2114, 6210, 22594,
 ]
 
 ///|
-let brotli_copy_length_offsets : FixedArray[Int] = [
+let brotli_copy_length_offsets : FixedArray[Int32] = [
   2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 18, 22, 30, 38, 54, 70, 102, 134, 198, 326,
   582, 1094, 2118,
 ]
 
 ///|
 fn brotli_length_prefix_from_code(
-  extra_bits : FixedArray[Int],
-  offsets : FixedArray[Int],
-  code : Int,
-  length : Int,
-) -> (Int, Int, Int)? {
+  extra_bits : FixedArray[Int32],
+  offsets : FixedArray[Int32],
+  code : Int32,
+  length : Int32,
+) -> (Int32, Int32, Int32)? {
   if code < 0 || code >= extra_bits.length() {
     return None
   }
@@ -1951,7 +1951,9 @@ fn brotli_length_prefix_from_code(
 }
 
 ///|
-fn brotli_insert_prefix_code_for_length(length : Int) -> (Int, Int, Int)? {
+fn brotli_insert_prefix_code_for_length(
+  length : Int32,
+) -> (Int32, Int32, Int32)? {
   if length < 0 {
     return None
   }
@@ -1976,7 +1978,7 @@ fn brotli_insert_prefix_code_for_length(length : Int) -> (Int, Int, Int)? {
 }
 
 ///|
-fn brotli_copy_prefix_code_for_length(length : Int) -> (Int, Int, Int)? {
+fn brotli_copy_prefix_code_for_length(length : Int32) -> (Int32, Int32, Int32)? {
   if length < 2 {
     return None
   }
@@ -1997,9 +1999,9 @@ fn brotli_copy_prefix_code_for_length(length : Int) -> (Int, Int, Int)? {
 
 ///|
 fn brotli_command_prefix_for_mode(
-  insert_length : Int,
-  copy_length : Int,
-  mode : Int,
+  insert_length : Int32,
+  copy_length : Int32,
+  mode : Int32,
 ) -> BrotliCommandPrefix raise @common.FbrError {
   match
     (
@@ -2030,8 +2032,8 @@ fn brotli_command_prefix_for_mode(
 
 ///|
 fn brotli_find_command_prefix(
-  insert_length : Int,
-  copy_length : Int,
+  insert_length : Int32,
+  copy_length : Int32,
   explicit_distance : Bool,
 ) -> BrotliCommandPrefix raise @common.FbrError {
   brotli_command_prefix_for_mode(
@@ -2047,17 +2049,17 @@ fn brotli_find_command_prefix(
 
 ///|
 fn brotli_find_insert_only_command_prefix(
-  insert_length : Int,
+  insert_length : Int32,
 ) -> BrotliCommandPrefix raise @common.FbrError {
   brotli_command_prefix_for_mode(insert_length, 2, 2)
 }
 
 ///|
 fn brotli_make_encode_command_with_distance_mode(
-  insert_start : Int,
-  insert_length : Int,
-  copy_length : Int,
-  distance : Int,
+  insert_start : Int32,
+  insert_length : Int32,
+  copy_length : Int32,
+  distance : Int32,
   has_copy : Bool,
   explicit_distance : Bool,
 ) -> BrotliEncodeCommand raise @common.FbrError {
@@ -2084,11 +2086,11 @@ fn brotli_make_encode_command_with_distance_mode(
 
 ///|
 fn brotli_make_encode_command_with_distance_code(
-  insert_start : Int,
-  insert_length : Int,
-  copy_length : Int,
-  distance : Int,
-  distance_code : Int,
+  insert_start : Int32,
+  insert_length : Int32,
+  copy_length : Int32,
+  distance : Int32,
+  distance_code : Int32,
 ) -> BrotliEncodeCommand raise @common.FbrError {
   if distance_code == 0 {
     return brotli_make_encode_command_with_distance_mode(
@@ -2118,11 +2120,11 @@ fn[T] brotli_try_optional(f : () -> T raise @common.FbrError) -> T? {
 
 ///|
 fn brotli_try_make_encode_command_with_distance_code(
-  insert_start : Int,
-  insert_length : Int,
-  copy_length : Int,
-  distance : Int,
-  distance_code : Int,
+  insert_start : Int32,
+  insert_length : Int32,
+  copy_length : Int32,
+  distance : Int32,
+  distance_code : Int32,
 ) -> BrotliEncodeCommand? {
   brotli_try_optional(() => {
     brotli_make_encode_command_with_distance_code(
@@ -2133,10 +2135,10 @@ fn brotli_try_make_encode_command_with_distance_code(
 
 ///|
 fn brotli_try_make_encode_command_with_distance_mode(
-  insert_start : Int,
-  insert_length : Int,
-  copy_length : Int,
-  distance : Int,
+  insert_start : Int32,
+  insert_length : Int32,
+  copy_length : Int32,
+  distance : Int32,
   has_copy : Bool,
   explicit_distance : Bool,
 ) -> BrotliEncodeCommand? {
@@ -2149,10 +2151,10 @@ fn brotli_try_make_encode_command_with_distance_mode(
 
 ///|
 fn brotli_make_encode_command(
-  insert_start : Int,
-  insert_length : Int,
-  copy_length : Int,
-  distance : Int,
+  insert_start : Int32,
+  insert_length : Int32,
+  copy_length : Int32,
+  distance : Int32,
   has_copy : Bool,
 ) -> BrotliEncodeCommand raise @common.FbrError {
   brotli_make_encode_command_with_distance_mode(
@@ -2162,11 +2164,11 @@ fn brotli_make_encode_command(
 
 ///|
 fn brotli_make_dictionary_encode_command(
-  insert_start : Int,
-  insert_length : Int,
-  word_length : Int,
-  output_length : Int,
-  distance : Int,
+  insert_start : Int32,
+  insert_length : Int32,
+  word_length : Int32,
+  output_length : Int32,
+  distance : Int32,
 ) -> BrotliEncodeCommand raise @common.FbrError {
   let command = brotli_find_command_prefix(insert_length, word_length, true)
   {
@@ -2228,7 +2230,7 @@ fn brotli_build_literal_only_command(
 
 ///|
 fn brotli_block_length_prefix(
-  length : Int,
+  length : Int32,
 ) -> BrotliCommandPrefix raise @common.FbrError {
   for symbol in 0..<@common.brotli_num_block_length_symbols {
     let extra_bits = @common.brotli_block_length_extra_bits[symbol]
@@ -2252,8 +2254,8 @@ fn brotli_block_length_prefix(
 ///|
 fn brotli_write_two_block_header(
   writer : BrotliBitWriter,
-  first_length : Int,
-  second_length : Int,
+  first_length : Int32,
+  second_length : Int32,
 ) -> (BrotliHuffmanSpec, BrotliCommandPrefix, BrotliCommandPrefix) raise @common.FbrError {
   let first_prefix = brotli_block_length_prefix(first_length)
   let second_prefix = brotli_block_length_prefix(second_length)
@@ -2291,7 +2293,7 @@ fn brotli_write_trivial_two_tree_context_map(
   brotli_write_var_len_uint8(writer, 1) // two literal trees
   writer.write_bits(1, 1) // use RLEMAX
   writer.write_bits(4, @common.brotli_literal_context_bits - 2)
-  let symbols : FixedArray[Int] = [0, 5, 6]
+  let symbols : FixedArray[Int32] = [0, 5, 6]
   let frequencies = FixedArray::make(7, 0)
   frequencies[0] = 1
   frequencies[5] = 2
@@ -2323,7 +2325,7 @@ fn brotli_write_trivial_two_distance_context_map(
 ) -> Unit raise @common.FbrError {
   brotli_write_var_len_uint8(writer, 1) // two distance trees
   writer.write_bits(1, 0) // no RLE prefix
-  let symbols : FixedArray[Int] = [0, 1]
+  let symbols : FixedArray[Int32] = [0, 1]
   let spec = brotli_make_huffman_spec(symbols, 2, 2, 2)
   brotli_write_huffman_spec(writer, spec)
   let payloads = brotli_huffman_payload_table(spec)
@@ -2337,7 +2339,7 @@ fn brotli_write_trivial_two_distance_context_map(
 }
 
 ///|
-fn brotli_utf8_context_tree(context : Int) -> Int {
+fn brotli_utf8_context_tree(context : Int32) -> Int32 {
   if context >= 56 {
     1
   } else {
@@ -2346,7 +2348,7 @@ fn brotli_utf8_context_tree(context : Int) -> Int {
 }
 
 ///|
-fn brotli_utf8_context_tree4(context : Int) -> Int {
+fn brotli_utf8_context_tree4(context : Int32) -> Int32 {
   if context >= 56 {
     3
   } else if context <= 11 {
@@ -2359,7 +2361,7 @@ fn brotli_utf8_context_tree4(context : Int) -> Int {
 }
 
 ///|
-fn brotli_utf8_context_tree8(context : Int) -> Int {
+fn brotli_utf8_context_tree8(context : Int32) -> Int32 {
   if context <= 5 {
     0
   } else if context <= 11 {
@@ -2380,7 +2382,7 @@ fn brotli_utf8_context_tree8(context : Int) -> Int {
 }
 
 ///|
-fn brotli_utf8_context_tree16(context : Int) -> Int {
+fn brotli_utf8_context_tree16(context : Int32) -> Int32 {
   context / 4
 }
 
@@ -2390,7 +2392,7 @@ fn brotli_write_utf8_context_map(
 ) -> Unit raise @common.FbrError {
   brotli_write_var_len_uint8(writer, 1) // two literal trees
   writer.write_bits(1, 0) // no RLE prefix
-  let symbols : FixedArray[Int] = [0, 1]
+  let symbols : FixedArray[Int32] = [0, 1]
   let spec = brotli_make_huffman_spec(symbols, 2, 2, 2)
   brotli_write_huffman_spec(writer, spec)
   let payloads = brotli_huffman_payload_table(spec)
@@ -2408,7 +2410,7 @@ fn brotli_write_utf8_context_map4(
 ) -> Unit raise @common.FbrError {
   brotli_write_var_len_uint8(writer, 3) // four literal trees
   writer.write_bits(1, 0) // no RLE prefix
-  let symbols : FixedArray[Int] = [0, 1, 2, 3]
+  let symbols : FixedArray[Int32] = [0, 1, 2, 3]
   let spec = brotli_make_huffman_spec(symbols, 4, 4, 4)
   brotli_write_huffman_spec(writer, spec)
   let payloads = brotli_huffman_payload_table(spec)
@@ -2426,7 +2428,7 @@ fn brotli_write_utf8_context_map8(
 ) -> Unit raise @common.FbrError {
   brotli_write_var_len_uint8(writer, 7) // eight literal trees
   writer.write_bits(1, 0) // no RLE prefix
-  let symbols : FixedArray[Int] = [0, 1, 2, 3, 4, 5, 6, 7]
+  let symbols : FixedArray[Int32] = [0, 1, 2, 3, 4, 5, 6, 7]
   let spec = brotli_make_huffman_spec(symbols, 8, 8, 8)
   brotli_write_huffman_spec(writer, spec)
   let payloads = brotli_huffman_payload_table(spec)
@@ -2444,7 +2446,7 @@ fn brotli_write_utf8_context_map16(
 ) -> Unit raise @common.FbrError {
   brotli_write_var_len_uint8(writer, 15) // sixteen literal trees
   writer.write_bits(1, 0) // no RLE prefix
-  let symbols : FixedArray[Int] = [
+  let symbols : FixedArray[Int32] = [
     0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15,
   ]
   let spec = brotli_make_huffman_spec(symbols, 16, 16, 16)
@@ -2461,7 +2463,7 @@ fn brotli_write_utf8_context_map16(
 ///|
 fn brotli_write_split_literal_only_metablock(
   data : FixedArray[Byte],
-  split : Int,
+  split : Int32,
   is_last : Bool,
 ) -> BrotliBitWriter? raise @common.FbrError {
   if split <= 0 || split >= data.length() {
@@ -2501,11 +2503,11 @@ fn brotli_write_split_literal_only_metablock(
     @common.brotli_num_literal_symbols,
     @common.brotli_num_literal_symbols,
   )
-  let command_symbols : FixedArray[Int] = [command.command.symbol]
+  let command_symbols : FixedArray[Int32] = [command.command.symbol]
   let command_spec = brotli_make_huffman_spec(
     command_symbols, 1, @common.brotli_num_command_symbols, @common.brotli_num_command_symbols,
   )
-  let distance_symbols : FixedArray[Int] = [0]
+  let distance_symbols : FixedArray[Int32] = [0]
   let distance_spec = brotli_make_huffman_spec(
     distance_symbols,
     1,
@@ -2548,7 +2550,7 @@ fn brotli_write_split_literal_only_metablock(
     let payload = first_payloads[data[i].to_int()]
     writer.write_bits(payload.insert_extra_bits, payload.insert_extra)
   }
-  let type_symbols : FixedArray[Int] = [1]
+  let type_symbols : FixedArray[Int32] = [1]
   let type_payload = brotli_simple_huffman_payload(type_symbols, 1, 1)
   writer.write_bits(type_payload.insert_extra_bits, type_payload.insert_extra)
   let second_length_payload = length_payloads[second_prefix.symbol]
@@ -2599,7 +2601,7 @@ fn brotli_build_simple_lz77_commands(
   data : FixedArray[Byte],
   hash_config : BrotliHashConfig,
 ) -> Array[BrotliEncodeCommand]? {
-  let distance_cache : FixedArray[Int] = [4, 11, 15, 16]
+  let distance_cache : FixedArray[Int32] = [4, 11, 15, 16]
   brotli_build_simple_lz77_commands_with_distance_cache(
     data, hash_config, distance_cache,
   )
@@ -2609,7 +2611,7 @@ fn brotli_build_simple_lz77_commands(
 fn brotli_build_simple_lz77_commands_with_previous(
   data : FixedArray[Byte],
   hash_config : BrotliHashConfig,
-  previous : FixedArray[Int],
+  previous : FixedArray[Int32],
 ) -> Array[BrotliEncodeCommand]? {
   if data.length() < 8 ||
     data.length() > brotli_hash_max_input_length(hash_config) ||
@@ -2619,7 +2621,7 @@ fn brotli_build_simple_lz77_commands_with_previous(
   if !brotli_has_compressible_match_density(data, hash_config) {
     return None
   }
-  let distance_cache : FixedArray[Int] = [4, 11, 15, 16]
+  let distance_cache : FixedArray[Int32] = [4, 11, 15, 16]
   brotli_build_simple_lz77_commands_with_distance_cache_and_previous(
     data, hash_config, distance_cache, previous,
   )
@@ -2629,7 +2631,7 @@ fn brotli_build_simple_lz77_commands_with_previous(
 fn brotli_build_simple_lz77_command_candidate(
   data : FixedArray[Byte],
   hash_config : BrotliHashConfig,
-  distance_cache : FixedArray[Int],
+  distance_cache : FixedArray[Int32],
 ) -> BrotliCommandCandidate? {
   // Every exact-costed chunk candidate must start from the decoder state that
   // exists before this meta-block. Only the winner's terminal cache is later
@@ -2648,8 +2650,8 @@ fn brotli_build_simple_lz77_command_candidate(
 fn brotli_build_simple_lz77_command_candidate_with_previous(
   data : FixedArray[Byte],
   hash_config : BrotliHashConfig,
-  distance_cache : FixedArray[Int],
-  previous : FixedArray[Int],
+  distance_cache : FixedArray[Int32],
+  previous : FixedArray[Int32],
 ) -> BrotliCommandCandidate? {
   if data.length() < 8 ||
     data.length() > brotli_hash_max_input_length(hash_config) ||
@@ -2672,7 +2674,7 @@ fn brotli_build_simple_lz77_command_candidate_with_previous(
 ///|
 fn brotli_wrap_command_candidate(
   commands : Array[BrotliEncodeCommand]?,
-  distance_cache : FixedArray[Int],
+  distance_cache : FixedArray[Int32],
 ) -> BrotliCommandCandidate? {
   match commands {
     Some(commands) =>
@@ -2688,7 +2690,7 @@ fn brotli_wrap_command_candidate(
 fn brotli_build_simple_lz77_commands_with_distance_cache(
   data : FixedArray[Byte],
   hash_config : BrotliHashConfig,
-  distance_cache : FixedArray[Int],
+  distance_cache : FixedArray[Int32],
 ) -> Array[BrotliEncodeCommand]? {
   if data.length() < 8 ||
     data.length() > brotli_hash_max_input_length(hash_config) {
@@ -2707,8 +2709,8 @@ fn brotli_build_simple_lz77_commands_with_distance_cache(
 fn brotli_build_simple_lz77_commands_with_distance_cache_and_previous(
   data : FixedArray[Byte],
   hash_config : BrotliHashConfig,
-  distance_cache : FixedArray[Int],
-  previous : FixedArray[Int],
+  distance_cache : FixedArray[Int32],
+  previous : FixedArray[Int32],
 ) -> Array[BrotliEncodeCommand]? {
   if data.length() < 8 ||
     data.length() > brotli_hash_max_input_length(hash_config) ||
@@ -2866,15 +2868,15 @@ fn brotli_build_simple_lz77_commands_with_distance_cache_and_previous(
 
 ///|
 priv struct BrotliBoundedShortestPathCostModel {
-  literal_bits : FixedArray[Int]
-  distance_bits : FixedArray[Int]
+  literal_bits : FixedArray[Int32]
+  distance_bits : FixedArray[Int32]
 }
 
 ///|
 fn brotli_bounded_shortest_path_bits_from_frequencies(
-  frequencies : FixedArray[Int],
-  default_bits : Int,
-) -> FixedArray[Int] {
+  frequencies : FixedArray[Int32],
+  default_bits : Int32,
+) -> FixedArray[Int32] {
   let bits = FixedArray::make(frequencies.length(), default_bits)
   let mut nonzero = 0
   let mut only_symbol = 0
@@ -2949,7 +2951,7 @@ fn brotli_bounded_shortest_path_cost_model_from_commands(
 fn brotli_bounded_shortest_path_cost_model(
   data : FixedArray[Byte],
   config : BrotliHashConfig,
-  distance_cache : FixedArray[Int],
+  distance_cache : FixedArray[Int32],
 ) -> BrotliBoundedShortestPathCostModel {
   let greedy_cache = brotli_copy_distance_cache(distance_cache)
   match
@@ -2964,12 +2966,12 @@ fn brotli_bounded_shortest_path_cost_model(
 
 ///|
 fn brotli_bounded_shortest_path_copy_cost(
-  length : Int,
-  distance : Int,
-  position : Int,
-  distance_cache : FixedArray[Int],
+  length : Int32,
+  distance : Int32,
+  position : Int32,
+  distance_cache : FixedArray[Int32],
   model : BrotliBoundedShortestPathCostModel,
-) -> Int {
+) -> Int32 {
   // This is a parser heuristic, not the final cost. The chosen command list is
   // still written and compared by the exact meta-block writer before use.
   let distance_code = brotli_compute_distance_code(
@@ -2985,20 +2987,20 @@ fn brotli_bounded_shortest_path_copy_cost(
     }
   }
   let length_extra_bits = match length {
-    0..=10 => 0
-    11..=14 => 1
-    15..=18 => 2
-    19..=26 => 3
-    27..=38 => 4
-    39..=54 => 5
-    55..=70 => 6
-    71..=102 => 7
-    103..=134 => 8
-    135..=198 => 9
-    199..=326 => 10
-    327..=582 => 11
-    583..=1094 => 12
-    1095..=2118 => 13
+    0..<=10 => 0
+    11..<=14 => 1
+    15..<=18 => 2
+    19..<=26 => 3
+    27..<=38 => 4
+    39..<=54 => 5
+    55..<=70 => 6
+    71..<=102 => 7
+    103..<=134 => 8
+    135..<=198 => 9
+    199..<=326 => 10
+    327..<=582 => 11
+    583..<=1094 => 12
+    1095..<=2118 => 13
     _ => 14
   }
   8 + length_extra_bits + distance_bits
@@ -3045,30 +3047,33 @@ fn brotli_bounded_shortest_path_config(
 let brotli_bounded_shortest_path_beam_width = 1
 
 ///|
-fn brotli_bounded_shortest_path_state_index(position : Int, slot : Int) -> Int {
+fn brotli_bounded_shortest_path_state_index(
+  position : Int32,
+  slot : Int32,
+) -> Int32 {
   position * brotli_bounded_shortest_path_beam_width + slot
 }
 
 ///|
 fn brotli_bounded_shortest_path_store_state(
-  costs : FixedArray[Int],
-  state_cache0 : FixedArray[Int],
-  state_cache1 : FixedArray[Int],
-  state_cache2 : FixedArray[Int],
-  state_cache3 : FixedArray[Int],
-  previous_position : FixedArray[Int],
-  previous_slot : FixedArray[Int],
-  choice_copy_length : FixedArray[Int],
-  choice_copy_distance : FixedArray[Int],
-  choice_copy_output_length : FixedArray[Int],
-  index : Int,
-  cost : Int,
-  cache : FixedArray[Int],
-  from_position : Int,
-  from_slot : Int,
-  copy_length : Int,
-  copy_distance : Int,
-  copy_output_length : Int,
+  costs : FixedArray[Int32],
+  state_cache0 : FixedArray[Int32],
+  state_cache1 : FixedArray[Int32],
+  state_cache2 : FixedArray[Int32],
+  state_cache3 : FixedArray[Int32],
+  previous_position : FixedArray[Int32],
+  previous_slot : FixedArray[Int32],
+  choice_copy_length : FixedArray[Int32],
+  choice_copy_distance : FixedArray[Int32],
+  choice_copy_output_length : FixedArray[Int32],
+  index : Int32,
+  cost : Int32,
+  cache : FixedArray[Int32],
+  from_position : Int32,
+  from_slot : Int32,
+  copy_length : Int32,
+  copy_distance : Int32,
+  copy_output_length : Int32,
 ) -> Unit {
   costs[index] = cost
   state_cache0[index] = cache[0]
@@ -3084,24 +3089,24 @@ fn brotli_bounded_shortest_path_store_state(
 
 ///|
 fn brotli_bounded_shortest_path_offer_state(
-  costs : FixedArray[Int],
-  state_cache0 : FixedArray[Int],
-  state_cache1 : FixedArray[Int],
-  state_cache2 : FixedArray[Int],
-  state_cache3 : FixedArray[Int],
-  previous_position : FixedArray[Int],
-  previous_slot : FixedArray[Int],
-  choice_copy_length : FixedArray[Int],
-  choice_copy_distance : FixedArray[Int],
-  choice_copy_output_length : FixedArray[Int],
-  position : Int,
-  cost : Int,
-  cache : FixedArray[Int],
-  from_position : Int,
-  from_slot : Int,
-  copy_length : Int,
-  copy_distance : Int,
-  copy_output_length : Int,
+  costs : FixedArray[Int32],
+  state_cache0 : FixedArray[Int32],
+  state_cache1 : FixedArray[Int32],
+  state_cache2 : FixedArray[Int32],
+  state_cache3 : FixedArray[Int32],
+  previous_position : FixedArray[Int32],
+  previous_slot : FixedArray[Int32],
+  choice_copy_length : FixedArray[Int32],
+  choice_copy_distance : FixedArray[Int32],
+  choice_copy_output_length : FixedArray[Int32],
+  position : Int32,
+  cost : Int32,
+  cache : FixedArray[Int32],
+  from_position : Int32,
+  from_slot : Int32,
+  copy_length : Int32,
+  copy_distance : Int32,
+  copy_output_length : Int32,
 ) -> Unit {
   let first = brotli_bounded_shortest_path_state_index(position, 0)
   if brotli_bounded_shortest_path_beam_width >= 2 {
@@ -3142,26 +3147,26 @@ fn brotli_bounded_shortest_path_offer_state(
 
 ///|
 fn brotli_bounded_shortest_path_offer_matches(
-  match_lengths : ArrayView[Int],
-  match_distances : ArrayView[Int],
-  len : Int,
-  position : Int,
-  slot : Int,
-  base_cost : Int,
-  current_cache : FixedArray[Int],
+  match_lengths : ArrayView[Int32],
+  match_distances : ArrayView[Int32],
+  len : Int32,
+  position : Int32,
+  slot : Int32,
+  base_cost : Int32,
+  current_cache : FixedArray[Int32],
   config : BrotliHashConfig,
   cost_model : BrotliBoundedShortestPathCostModel,
-  costs : FixedArray[Int],
-  state_cache0 : FixedArray[Int],
-  state_cache1 : FixedArray[Int],
-  state_cache2 : FixedArray[Int],
-  state_cache3 : FixedArray[Int],
-  previous_position : FixedArray[Int],
-  previous_slot : FixedArray[Int],
-  choice_copy_length : FixedArray[Int],
-  choice_copy_distance : FixedArray[Int],
-  choice_copy_output_length : FixedArray[Int],
-  next_cache : FixedArray[Int],
+  costs : FixedArray[Int32],
+  state_cache0 : FixedArray[Int32],
+  state_cache1 : FixedArray[Int32],
+  state_cache2 : FixedArray[Int32],
+  state_cache3 : FixedArray[Int32],
+  previous_position : FixedArray[Int32],
+  previous_slot : FixedArray[Int32],
+  choice_copy_length : FixedArray[Int32],
+  choice_copy_distance : FixedArray[Int32],
+  choice_copy_output_length : FixedArray[Int32],
+  next_cache : FixedArray[Int32],
 ) -> Unit {
   for match_index in 0..<match_lengths.length() {
     let match_length = match_lengths[match_index]
@@ -3213,9 +3218,9 @@ fn brotli_bounded_shortest_path_offer_matches(
 fn brotli_build_bounded_shortest_path_command_candidate(
   data : FixedArray[Byte],
   hash_config : BrotliHashConfig,
-  base_offset : Int,
-  window_bits : Int,
-  distance_cache : FixedArray[Int],
+  base_offset : Int32,
+  window_bits : Int32,
+  distance_cache : FixedArray[Int32],
 ) -> BrotliCommandCandidate? {
   let config = brotli_bounded_shortest_path_config(hash_config)
   if data.length() < config.min_match_length ||
@@ -3245,14 +3250,14 @@ fn brotli_build_bounded_shortest_path_command_candidate(
   // Reused per-state distance-cache scratch buffer: overwritten at the start of
   // every (position, slot) iteration and only ever read or value-copied by the
   // offer helpers, so a single allocation replaces one per state.
-  let current_cache : FixedArray[Int] = FixedArray::make(4, 0)
+  let current_cache : FixedArray[Int32] = FixedArray::make(4, 0)
   // `next_cache` is the same idea one level down: `offer_matches` fills it per
   // candidate and `offer_state` copies its values out.
-  let next_cache : FixedArray[Int] = FixedArray::make(4, 0)
+  let next_cache : FixedArray[Int32] = FixedArray::make(4, 0)
   // Hash-chain candidates are collected into one reusable pair of flat buffers
   // (cleared per position) instead of a fresh array of candidate structs.
-  let match_lengths : Array[Int] = []
-  let match_distances : Array[Int] = []
+  let match_lengths : Array[Int32] = []
+  let match_distances : Array[Int32] = []
   for position in 0..<len {
     for slot in 0..<brotli_bounded_shortest_path_beam_width {
       let state_index = brotli_bounded_shortest_path_state_index(position, slot)
@@ -3392,10 +3397,10 @@ fn brotli_build_bounded_shortest_path_command_candidate(
   if costs[terminal_index] >= unreachable_cost {
     return None
   }
-  let segment_starts : Array[Int] = []
-  let segment_lengths : Array[Int] = []
-  let segment_distances : Array[Int] = []
-  let segment_output_lengths : Array[Int] = []
+  let segment_starts : Array[Int32] = []
+  let segment_lengths : Array[Int32] = []
+  let segment_distances : Array[Int32] = []
+  let segment_output_lengths : Array[Int32] = []
   let mut position = len
   let mut slot = terminal_slot
   while position > 0 {
@@ -3731,7 +3736,7 @@ fn brotli_write_simple_lz77_metablock(
 fn brotli_write_split_lz77_metablock(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-  split : Int,
+  split : Int32,
   is_last : Bool,
 ) -> BrotliBitWriter? raise @common.FbrError {
   let literal_count = brotli_command_literal_count(commands)
@@ -3849,7 +3854,7 @@ fn brotli_write_split_lz77_metablock(
   let command_payloads = brotli_huffman_payload_table(command_spec)
   let distance_payloads = brotli_huffman_payload_table(distance_spec)
   let length_payloads = brotli_huffman_payload_table(length_spec)
-  let type_symbols : FixedArray[Int] = [1]
+  let type_symbols : FixedArray[Int32] = [1]
   let type_payload = brotli_simple_huffman_payload(type_symbols, 1, 1)
   let second_length_payload = length_payloads[second_prefix.symbol]
   let mut literal_index = 0
@@ -3916,7 +3921,7 @@ fn brotli_write_split_lz77_metablock(
 fn brotli_write_command_split_lz77_metablock(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-  split : Int,
+  split : Int32,
   is_last : Bool,
 ) -> BrotliBitWriter? raise @common.FbrError {
   if split <= 0 || split >= commands.length() {
@@ -4038,7 +4043,7 @@ fn brotli_write_command_split_lz77_metablock(
   )
   let distance_payloads = brotli_huffman_payload_table(distance_spec)
   let length_payloads = brotli_huffman_payload_table(length_spec)
-  let type_symbols : FixedArray[Int] = [1]
+  let type_symbols : FixedArray[Int32] = [1]
   let type_payload = brotli_simple_huffman_payload(type_symbols, 1, 1)
   let second_length_payload = length_payloads[second_prefix.symbol]
   for i in 0..<commands.length() {
@@ -4101,8 +4106,8 @@ fn brotli_write_command_split_lz77_metablock(
 fn brotli_write_literal_command_split_lz77_metablock(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-  literal_split : Int,
-  command_split : Int,
+  literal_split : Int32,
+  command_split : Int32,
   is_last : Bool,
 ) -> BrotliBitWriter? raise @common.FbrError {
   let literal_total = brotli_command_literal_count(commands)
@@ -4261,7 +4266,7 @@ fn brotli_write_literal_command_split_lz77_metablock(
   let command_length_payloads = brotli_huffman_payload_table(
     command_length_spec,
   )
-  let type_symbols : FixedArray[Int] = [1]
+  let type_symbols : FixedArray[Int32] = [1]
   let type_payload = brotli_simple_huffman_payload(type_symbols, 1, 1)
   let literal_second_length_payload = literal_length_payloads[literal_second_prefix.symbol]
   let command_second_length_payload = command_length_payloads[command_second_prefix.symbol]
@@ -4347,7 +4352,7 @@ fn brotli_write_literal_command_split_lz77_metablock(
 fn brotli_write_distance_split_lz77_metablock(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-  split : Int,
+  split : Int32,
   is_last : Bool,
 ) -> BrotliBitWriter? raise @common.FbrError {
   let total_distance_count = brotli_command_distance_symbol_count(commands)
@@ -4474,7 +4479,7 @@ fn brotli_write_distance_split_lz77_metablock(
     second_distance_spec,
   )
   let length_payloads = brotli_huffman_payload_table(length_spec)
-  let type_symbols : FixedArray[Int] = [1]
+  let type_symbols : FixedArray[Int32] = [1]
   let type_payload = brotli_simple_huffman_payload(type_symbols, 1, 1)
   let second_length_payload = length_payloads[second_prefix.symbol]
   distance_index = 0
@@ -4539,8 +4544,8 @@ fn brotli_write_distance_split_lz77_metablock(
 fn brotli_write_literal_distance_split_lz77_metablock(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-  literal_split : Int,
-  distance_split : Int,
+  literal_split : Int32,
+  distance_split : Int32,
   is_last : Bool,
 ) -> BrotliBitWriter? raise @common.FbrError {
   let literal_total = brotli_command_literal_count(commands)
@@ -4704,7 +4709,7 @@ fn brotli_write_literal_distance_split_lz77_metablock(
   let distance_length_payloads = brotli_huffman_payload_table(
     distance_length_spec,
   )
-  let type_symbols : FixedArray[Int] = [1]
+  let type_symbols : FixedArray[Int32] = [1]
   let type_payload = brotli_simple_huffman_payload(type_symbols, 1, 1)
   let literal_second_length_payload = literal_length_payloads[literal_second_prefix.symbol]
   let distance_second_length_payload = distance_length_payloads[distance_second_prefix.symbol]
@@ -4792,8 +4797,8 @@ fn brotli_write_literal_distance_split_lz77_metablock(
 fn brotli_write_command_distance_split_lz77_metablock(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-  command_split : Int,
-  distance_split : Int,
+  command_split : Int32,
+  distance_split : Int32,
   is_last : Bool,
 ) -> BrotliBitWriter? raise @common.FbrError {
   let total_distance_count = brotli_command_distance_symbol_count(commands)
@@ -4958,7 +4963,7 @@ fn brotli_write_command_distance_split_lz77_metablock(
   let distance_length_payloads = brotli_huffman_payload_table(
     distance_length_spec,
   )
-  let type_symbols : FixedArray[Int] = [1]
+  let type_symbols : FixedArray[Int32] = [1]
   let type_payload = brotli_simple_huffman_payload(type_symbols, 1, 1)
   let command_second_length_payload = command_length_payloads[command_second_prefix.symbol]
   let distance_second_length_payload = distance_length_payloads[distance_second_prefix.symbol]
@@ -5043,8 +5048,8 @@ fn brotli_write_context_lz77_metablock(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
   is_last : Bool,
-  initial_previous_byte_1 : Int,
-  initial_previous_byte_2 : Int,
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
 ) -> BrotliBitWriter? raise @common.FbrError {
   let (literal_sets, literal_frequencies_array) = match
     brotli_collect_command_literals_and_frequencies_by_utf8_context(
@@ -5187,8 +5192,8 @@ fn brotli_write_context4_lz77_metablock(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
   is_last : Bool,
-  initial_previous_byte_1 : Int,
-  initial_previous_byte_2 : Int,
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
 ) -> BrotliBitWriter? raise @common.FbrError {
   let (literal_sets, literal_frequencies_array) = match
     brotli_collect_command_literals_and_frequencies_by_utf8_context4(
@@ -5357,8 +5362,8 @@ fn brotli_write_context8_lz77_metablock(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
   is_last : Bool,
-  initial_previous_byte_1 : Int,
-  initial_previous_byte_2 : Int,
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
 ) -> BrotliBitWriter? raise @common.FbrError {
   let (literal_sets, literal_frequencies, literal_trees) = match
     brotli_collect_command_literals_and_frequencies_by_utf8_context8(
@@ -5493,8 +5498,8 @@ fn brotli_write_context16_lz77_metablock(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
   is_last : Bool,
-  initial_previous_byte_1 : Int,
-  initial_previous_byte_2 : Int,
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
 ) -> BrotliBitWriter? raise @common.FbrError {
   let (literal_sets, literal_frequencies) = match
     brotli_collect_command_literals_and_frequencies_by_utf8_context16(
@@ -5631,10 +5636,10 @@ fn brotli_write_best_lz77_metablock(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
   is_last : Bool,
-  quality : Int,
+  quality : Int32,
   allow_contexts : Bool,
-  initial_previous_byte_1 : Int,
-  initial_previous_byte_2 : Int,
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
 ) -> BrotliBitWriter raise @common.FbrError {
   if allow_contexts &&
     brotli_use_context16_first_low_quality_candidate(quality, data.length()) {
@@ -5849,45 +5854,45 @@ fn brotli_write_best_lz77_metablock(
 
 ///|
 fn brotli_use_context16_first_low_quality_candidate(
-  quality : Int,
-  data_length : Int,
+  quality : Int32,
+  data_length : Int32,
 ) -> Bool {
   (quality == 2 && data_length >= 8192) ||
   (quality < 2 && data_length >= 524288)
 }
 
 ///|
-fn brotli_use_context4_lz77_candidate(quality : Int) -> Bool {
+fn brotli_use_context4_lz77_candidate(quality : Int32) -> Bool {
   quality < 3 || quality > 8
 }
 
 ///|
-fn brotli_use_context16_lz77_candidate(quality : Int) -> Bool {
+fn brotli_use_context16_lz77_candidate(quality : Int32) -> Bool {
   quality < 3 || quality > 8
 }
 
 ///|
-fn brotli_use_command_distance_split_lz77_candidates(quality : Int) -> Bool {
+fn brotli_use_command_distance_split_lz77_candidates(quality : Int32) -> Bool {
   quality > 8
 }
 
 ///|
-fn brotli_use_literal_split_lz77_candidate(quality : Int) -> Bool {
+fn brotli_use_literal_split_lz77_candidate(quality : Int32) -> Bool {
   quality < 3 || quality > 8
 }
 
 ///|
 fn brotli_use_context8_first_lz77_candidate(
-  quality : Int,
-  data_length : Int,
+  quality : Int32,
+  data_length : Int32,
 ) -> Bool {
   quality >= 3 && quality <= 11 && data_length >= 8192
 }
 
 ///|
 fn brotli_use_literal_only_lz77_candidate(
-  quality : Int,
-  data_length : Int,
+  quality : Int32,
+  data_length : Int32,
 ) -> Bool {
   data_length < 8192 || quality < 3
 }
@@ -5898,7 +5903,7 @@ fn brotli_try_compressed_commands(
   commands : Array[BrotliEncodeCommand]?,
   is_last : Bool,
   best : BrotliBitWriter?,
-  quality : Int,
+  quality : Int32,
 ) -> BrotliBitWriter? raise @common.FbrError {
   match commands {
     Some(commands) => {
@@ -5925,10 +5930,10 @@ fn brotli_try_compressed_command_candidate(
   candidate : BrotliCommandCandidate?,
   is_last : Bool,
   best : BrotliCompressedChunk?,
-  quality : Int,
+  quality : Int32,
   allow_contexts : Bool,
-  initial_previous_byte_1 : Int,
-  initial_previous_byte_2 : Int,
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
 ) -> BrotliCompressedChunk? raise @common.FbrError {
   match candidate {
     Some(candidate) => {
@@ -5960,7 +5965,7 @@ fn brotli_try_split_literal_only_chunk(
   data : FixedArray[Byte],
   is_last : Bool,
   best : BrotliCompressedChunk?,
-  distance_cache : FixedArray[Int],
+  distance_cache : FixedArray[Int32],
 ) -> BrotliCompressedChunk? raise @common.FbrError {
   if data.length() < 2048 || data.length() > 65536 {
     return best
@@ -5994,7 +5999,7 @@ fn brotli_try_split_literal_only_chunk(
 }
 
 ///|
-fn brotli_use_intermediate_lz77_candidate(_quality : Int) -> Bool {
+fn brotli_use_intermediate_lz77_candidate(_quality : Int32) -> Bool {
   true
 }
 
@@ -6009,7 +6014,7 @@ fn brotli_use_intermediate_lz77_candidate(_quality : Int) -> Bool {
 fn brotli_estimate_command_stream_bits(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-) -> Int {
+) -> Int32 {
   let literal_frequencies = FixedArray::make(
     @common.brotli_num_literal_symbols, 0,
   )
@@ -6108,8 +6113,8 @@ fn brotli_pick_estimated_commands(
 
 ///|
 fn brotli_use_intermediate_four_byte_candidate(
-  quality : Int,
-  data_length : Int,
+  quality : Int32,
+  data_length : Int32,
 ) -> Bool {
   if quality == 4 ||
     quality == 5 ||
@@ -6126,19 +6131,19 @@ fn brotli_use_intermediate_four_byte_candidate(
 
 ///|
 fn brotli_use_natural_four_byte_candidate(
-  quality : Int,
-  _data_length : Int,
+  quality : Int32,
+  _data_length : Int32,
 ) -> Bool {
   quality < 3 || quality > 8
 }
 
 ///|
-fn brotli_use_mixed_dictionary_lz77_candidate(quality : Int) -> Bool {
+fn brotli_use_mixed_dictionary_lz77_candidate(quality : Int32) -> Bool {
   quality >= 10
 }
 
 ///|
-fn brotli_use_high_quality_four_byte_lz77_candidate(quality : Int) -> Bool {
+fn brotli_use_high_quality_four_byte_lz77_candidate(quality : Int32) -> Bool {
   quality >= 10
 }
 
@@ -6165,7 +6170,7 @@ fn brotli_encode_uncompressed(
 }
 
 ///|
-fn brotli_standard_chunk_size_for_quality(quality : Int) -> Int {
+fn brotli_standard_chunk_size_for_quality(quality : Int32) -> Int32 {
   // q2..q9 need larger P3 chunks so matches and literal-context statistics
   // can cross the previous 1 MiB boundary. Keep other standard modes unchanged
   // until their target-perf tradeoff has separate evidence.
@@ -6181,12 +6186,12 @@ fn brotli_try_compressed_chunk(
   data : FixedArray[Byte],
   hash_config : BrotliHashConfig,
   is_last : Bool,
-  base_offset : Int,
-  window_bits : Int,
-  quality : Int,
-  distance_cache : FixedArray[Int],
-  initial_previous_byte_1 : Int,
-  initial_previous_byte_2 : Int,
+  base_offset : Int32,
+  window_bits : Int32,
+  quality : Int32,
+  distance_cache : FixedArray[Int32],
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
 ) -> BrotliCompressedChunk? raise @common.FbrError {
   // UTF-8 literal contexts depend on the two bytes before this meta-block; for
   // non-first chunks they come from the previous chunk, not from zero padding.
@@ -6227,7 +6232,7 @@ fn brotli_try_compressed_chunk(
       initial_previous_byte_2,
     )
   }
-  let shared_previous3 : FixedArray[Int]? = if quality >= 4 &&
+  let shared_previous3 : FixedArray[Int32]? = if quality >= 4 &&
     quality <= 8 &&
     data.length() >= 8192 {
     Some(brotli_previous_match_positions(data, hash_config))
@@ -6412,7 +6417,7 @@ fn brotli_try_compressed_chunk(
       )
       let use_intermediate4 = quality >= 4 &&
         brotli_use_intermediate_four_byte_candidate(quality, data.length())
-      let shared_previous4 : FixedArray[Int]? = if use_natural4 ||
+      let shared_previous4 : FixedArray[Int32]? = if use_natural4 ||
         use_intermediate4 {
         Some(
           brotli_previous_match_positions(
@@ -6544,7 +6549,7 @@ fn brotli_encode_chunked_standard(
     opts.quality,
     window_bits=opts.window_bits,
   )
-  let distance_cache : FixedArray[Int] = [4, 11, 15, 16]
+  let distance_cache : FixedArray[Int32] = [4, 11, 15, 16]
   let mut offset = 0
   let mut wrote_last = false
   while offset < data.length() {
@@ -6649,7 +6654,7 @@ fn brotli_encode_standard(
     // the natural low-quality profile, and the chunked q2 path already
     // skips all of them for >64 KiB inputs.
     let q2_natural_profile = opts.quality == 2 && data.length() >= 8192
-    let shared_previous3 : FixedArray[Int]? = if opts.quality >= 4 &&
+    let shared_previous3 : FixedArray[Int32]? = if opts.quality >= 4 &&
       opts.quality <= 8 &&
       data.length() >= 8192 {
       Some(brotli_previous_match_positions(data, hash_config))
@@ -6707,7 +6712,7 @@ fn brotli_encode_standard(
           // q11 spends its larger speed budget on the bounded optimal-parse
           // candidate; q10 stays on the fast greedy mixed-dictionary path.
           if opts.quality >= 11 {
-            let dp_cache : FixedArray[Int] = [4, 11, 15, 16]
+            let dp_cache : FixedArray[Int32] = [4, 11, 15, 16]
             match
               brotli_build_bounded_shortest_path_command_candidate(
                 data,
@@ -6812,7 +6817,7 @@ fn brotli_encode_standard(
             opts.quality,
             data.length(),
           )
-        let shared_previous4 : FixedArray[Int]? = if use_natural4 ||
+        let shared_previous4 : FixedArray[Int32]? = if use_natural4 ||
           use_intermediate4 {
           Some(
             brotli_previous_match_positions(
@@ -6950,7 +6955,7 @@ fn brotli_validate_options(opts : BrotliOptions) -> Unit raise @common.FbrError 
 /// The current encoder backend supports Brotli quality levels 0 through 11.
 pub fn brotli_sync(
   data : FixedArray[Byte],
-  opts? : BrotliOptions = BrotliOptions::default(),
+  opts~ : BrotliOptions = BrotliOptions::default(),
 ) -> FixedArray[Byte] raise @common.FbrError {
   brotli_validate_options(opts)
   if data.length() > opts.max_input_size {
@@ -6963,7 +6968,7 @@ pub fn brotli_sync(
     )
   }
   match opts.quality {
-    0..=11 => brotli_encode_standard(data, opts)
+    0..<=11 => brotli_encode_standard(data, opts)
     _ =>
       raise @common.fbr_err(InvalidZipData, msg="Brotli quality must be 0..=11")
   }

@@ -1,12 +1,12 @@
 ///|
 /// Get end of byte boundary
-pub fn shft(p : Int) -> Int {
+pub fn shft(p : Int32) -> Int32 {
   (p + 7) / 8
 }
 
 ///|
 /// Largest positive Int value, used to clamp capacity math before allocation
-pub fn max_int_val() -> Int {
+pub fn max_int_val() -> Int32 {
   ((-1).reinterpret_as_uint() >> 1).reinterpret_as_int()
 }
 
@@ -14,8 +14,8 @@ pub fn max_int_val() -> Int {
 /// Slice a FixedArray (copy)
 pub fn slc(
   v : FixedArray[Byte],
-  s : Int,
-  e? : Int = v.length(),
+  s : Int32,
+  e~ : Int32 = v.length(),
 ) -> FixedArray[Byte] {
   let start = if s < 0 { 0 } else { s }
   let end = if e > v.length() { v.length() } else { e }
@@ -30,7 +30,7 @@ pub fn slc(
 
 ///|
 /// Trim buffer to actual length (avoid copy if already exact size)
-pub fn trim_buf(buf : FixedArray[Byte], len : Int) -> FixedArray[Byte] {
+pub fn trim_buf(buf : FixedArray[Byte], len : Int32) -> FixedArray[Byte] {
   if len < buf.length() {
     slc(buf, 0, e=len)
   } else {

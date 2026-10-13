@@ -1,6 +1,6 @@
 ///|
 priv struct BrotliContextMap {
-  num_trees : Int
+  num_trees : Int32
   map : FixedArray[Byte]
 }
 
@@ -26,7 +26,7 @@ fn brotli_inverse_move_to_front(map : FixedArray[Byte]) -> Unit {
 ///|
 fn brotli_read_context_map(
   reader : BrotliBitReader,
-  context_map_size : Int,
+  context_map_size : Int32,
 ) -> BrotliContextMap raise @common.FbrError {
   if context_map_size < 0 {
     raise @common.fbr_err(
@@ -89,10 +89,10 @@ fn brotli_read_context_map(
 ///|
 fn brotli_context_map_tree_index(
   context_map : BrotliContextMap,
-  block_type : Int,
-  context_bits : Int,
-  context : Int,
-) -> Int raise @common.FbrError {
+  block_type : Int32,
+  context_bits : Int32,
+  context : Int32,
+) -> Int32 raise @common.FbrError {
   if block_type < 0 || context < 0 || context_bits < 0 {
     raise @common.fbr_err(
       BrotliInvalidContextMap,

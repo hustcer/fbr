@@ -1,7 +1,7 @@
 ///|
 fn brotli_decode_window_bits(
   reader : BrotliBitReader,
-) -> Int raise @common.FbrError {
+) -> Int32 raise @common.FbrError {
   if reader.take_bits(1) == 0U {
     16
   } else {
@@ -13,7 +13,7 @@ fn brotli_decode_window_bits(
       match m {
         0 => 17
         1 => raise @common.fbr_err(BrotliLargeWindowNotSupported)
-        2..=7 => 8 + m
+        2..<=7 => 8 + m
         _ => raise @common.fbr_err(BrotliInvalidWindowBits)
       }
     }
@@ -22,7 +22,7 @@ fn brotli_decode_window_bits(
 
 ///|
 fn brotli_validate_window_bits(
-  window_bits : Int,
+  window_bits : Int32,
 ) -> Unit raise @common.FbrError {
   if window_bits < @common.brotli_min_window_bits ||
     window_bits > @common.brotli_max_window_bits {
@@ -44,26 +44,26 @@ priv struct BrotliMetablockHeader {
   is_empty : Bool
   is_metadata : Bool
   is_uncompressed : Bool
-  length : Int
+  length : Int32
 }
 
 ///|
 priv struct BrotliOutputBuilder {
   mut buf : FixedArray[Byte]
-  mut len : Int
+  mut len : Int32
   fixed : Bool
-  max_output_size : Int
+  max_output_size : Int32
 }
 
 ///|
 priv struct BrotliDecoderState {
   distance_ring : @common.BrotliDistanceRing
-  max_backward_distance : Int
+  max_backward_distance : Int32
 }
 
 ///|
 fn BrotliDecoderState::new_with_window_bits(
-  window_bits : Int,
+  window_bits : Int32,
 ) -> BrotliDecoderState {
   {
     distance_ring: @common.BrotliDistanceRing::new(),
@@ -85,8 +85,8 @@ fn BrotliDecoderState::clone(self : BrotliDecoderState) -> BrotliDecoderState {
 ///|
 fn BrotliDecoderState::max_distance(
   self : BrotliDecoderState,
-  output_len : Int,
-) -> Int {
+  output_len : Int32,
+) -> Int32 {
   if output_len < self.max_backward_distance {
     output_len
   } else {
@@ -96,9 +96,9 @@ fn BrotliDecoderState::max_distance(
 
 ///|
 fn brotli_initial_output_capacity(
-  max_output_size : Int,
-  input_len : Int,
-) -> Int {
+  max_output_size : Int32,
+  input_len : Int32,
+) -> Int32 {
   if max_output_size <= 0 {
     return 0
   }
@@ -120,7 +120,7 @@ fn brotli_initial_output_capacity(
 ///|
 fn BrotliOutputBuilder::new(
   opts : UnbrotliOptions,
-  input_len? : Int = 0,
+  input_len~ : Int32 = 0,
 ) -> BrotliOutputBuilder {
   match opts.out {
     Some(out) =>
@@ -143,7 +143,7 @@ fn BrotliOutputBuilder::new(
 ///|
 fn BrotliOutputBuilder::ensure(
   self : BrotliOutputBuilder,
-  additional : Int,
+  additional : Int32,
 ) -> Unit raise @common.FbrError {
   if additional < 0 {
     raise @common.fbr_err(
@@ -204,8 +204,8 @@ fn BrotliOutputBuilder::clone(
 ///|
 fn BrotliOutputBuilder::copy_from_distance(
   self : BrotliOutputBuilder,
-  distance : Int,
-  length : Int,
+  distance : Int32,
+  length : Int32,
 ) -> Unit raise @common.FbrError {
   if length < 0 {
     raise @common.fbr_err(
@@ -341,7 +341,7 @@ fn brotli_decode_metablock_header(
 ///|
 fn brotli_skip_metadata(
   reader : BrotliBitReader,
-  length : Int,
+  length : Int32,
 ) -> Unit raise @common.FbrError {
   if length == 0 {
     reader.align_to_byte()
@@ -355,7 +355,7 @@ fn brotli_skip_metadata(
 fn brotli_copy_uncompressed(
   reader : BrotliBitReader,
   output : BrotliOutputBuilder,
-  length : Int,
+  length : Int32,
 ) -> Unit raise @common.FbrError {
   output.ensure(length)
   reader.take_bytes(output.buf, output.len, length)
@@ -430,7 +430,7 @@ fn brotli_decode_scaffold(
 /// Brotli constructs as `@common.FbrError`.
 pub fn unbrotli_sync(
   data : FixedArray[Byte],
-  opts? : UnbrotliOptions = UnbrotliOptions::default(),
+  opts~ : UnbrotliOptions = UnbrotliOptions::default(),
 ) -> FixedArray[Byte] raise @common.FbrError {
   if data.length() > opts.max_input_size {
     raise @common.fbr_err(InvalidZipData, msg="input exceeds max_input_size")

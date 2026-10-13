@@ -19,14 +19,14 @@ pub let brotli_transform_prefix_suffix : FixedArray[Byte] = [
 ]
 
 ///|
-pub let brotli_transform_prefix_suffix_map : FixedArray[Int] = [
+pub let brotli_transform_prefix_suffix_map : FixedArray[Int32] = [
   0, 2, 5, 14, 19, 22, 24, 30, 35, 37, 42, 45, 47, 50, 52, 58, 62, 69, 71, 78, 85,
   90, 92, 99, 104, 109, 114, 119, 122, 124, 128, 131, 136, 140, 142, 145, 151, 159,
   165, 169, 173, 178, 183, 189, 194, 199, 202, 207, 213, 216,
 ]
 
 ///|
-pub let brotli_transform_triplets : FixedArray[Int] = [
+pub let brotli_transform_triplets : FixedArray[Int32] = [
   49, 0, 49, 49, 0, 0, 0, 0, 0, 49, 12, 49, 49, 10, 0, 49, 0, 47, 0, 0, 49, 4, 0,
   0, 49, 0, 3, 49, 10, 49, 49, 0, 6, 49, 13, 49, 49, 1, 49, 1, 0, 0, 49, 0, 1, 0,
   10, 0, 49, 0, 7, 49, 0, 9, 48, 0, 0, 49, 0, 8, 49, 0, 5, 49, 0, 10, 49, 0, 11,

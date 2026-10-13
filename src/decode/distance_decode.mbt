@@ -1,8 +1,8 @@
 ///|
 fn brotli_take_short_code_validated(
   distance_ring : @common.BrotliDistanceRing,
-  code : Int,
-) -> Int raise @common.FbrError {
+  code : Int32,
+) -> Int32 raise @common.FbrError {
   distance_ring.last_distance_context = 0
   if code <= 3 {
     let offset = code - 3
@@ -38,11 +38,11 @@ fn brotli_take_short_code_validated(
 ///|
 fn brotli_read_distance(
   reader : BrotliBitReader,
-  distance_tree : FixedArray[Int],
+  distance_tree : FixedArray[Int32],
   distance_ring : @common.BrotliDistanceRing,
-  npostfix : Int,
-  ndirect : Int,
-) -> Int raise @common.FbrError {
+  npostfix : Int32,
+  ndirect : Int32,
+) -> Int32 raise @common.FbrError {
   let code = brotli_read_symbol(
     reader, distance_tree, @common.brotli_huffman_table_bits,
   )

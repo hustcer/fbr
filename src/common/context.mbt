@@ -1,9 +1,9 @@
 ///|
 pub fn brotli_literal_context_id(
-  mode : Int,
-  previous_byte_1 : Int,
-  previous_byte_2 : Int,
-) -> Int raise FbrError {
+  mode : Int32,
+  previous_byte_1 : Int32,
+  previous_byte_2 : Int32,
+) -> Int32 raise FbrError {
   let p1 = previous_byte_1 & 0xff
   let p2 = previous_byte_2 & 0xff
   match mode & 3 {

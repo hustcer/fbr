@@ -1,9 +1,9 @@
 ///|
 priv struct BrotliBlockSwitchHeader {
-  num_types : Int
-  type_tree : FixedArray[Int]?
-  length_tree : FixedArray[Int]?
-  first_length : Int
+  num_types : Int32
+  type_tree : FixedArray[Int32]?
+  length_tree : FixedArray[Int32]?
+  first_length : Int32
 }
 
 ///|
@@ -11,8 +11,8 @@ priv struct BrotliCompressedMetablockHeader {
   literal_block : BrotliBlockSwitchHeader
   command_block : BrotliBlockSwitchHeader
   distance_block : BrotliBlockSwitchHeader
-  distance_postfix_bits : Int
-  num_direct_distance_codes : Int
+  distance_postfix_bits : Int32
+  num_direct_distance_codes : Int32
   context_modes : FixedArray[Byte]
   literal_context_map : BrotliContextMap
   distance_context_map : BrotliContextMap
@@ -55,7 +55,7 @@ fn brotli_read_block_switch_header(
 ///|
 fn brotli_read_context_modes(
   reader : BrotliBitReader,
-  num_literal_block_types : Int,
+  num_literal_block_types : Int32,
 ) -> FixedArray[Byte] raise @common.FbrError {
   let modes = FixedArray::make(num_literal_block_types, b'\x00')
   for i in 0..<num_literal_block_types {

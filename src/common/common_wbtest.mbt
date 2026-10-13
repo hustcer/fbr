@@ -164,7 +164,7 @@ test "brotli Huffman builders validate bounds and four-symbol simple layout" {
     "expected invalid root width",
   )
 
-  let symbols : FixedArray[Int] = [10, 20, 40, 30]
+  let symbols : FixedArray[Int32] = [10, 20, 40, 30]
   let table = brotli_build_simple_huffman_table(symbols, 4, 3)
   assert_eq(brotli_huffman_code_value(table[0]), 10)
   assert_eq(brotli_huffman_code_bits(table[0]), 1)
@@ -183,7 +183,7 @@ test "brotli Huffman builders validate bounds and four-symbol simple layout" {
 }
 
 ///|
-fn brotli_ascii_utf8_context1_ref(byte : Int) -> Int {
+fn brotli_ascii_utf8_context1_ref(byte : Int32) -> Int32 {
   if byte == 9 || byte == 10 || byte == 13 {
     1
   } else if byte == 32 {
@@ -224,7 +224,7 @@ fn brotli_ascii_utf8_context1_ref(byte : Int) -> Int {
 }
 
 ///|
-fn brotli_ascii_utf8_context2_ref(byte : Int) -> Int {
+fn brotli_ascii_utf8_context2_ref(byte : Int32) -> Int32 {
   if byte <= 32 || byte == 127 {
     0
   } else if byte >= 48 && byte <= 57 {

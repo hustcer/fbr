@@ -1,9 +1,9 @@
 ///|
 fn BrotliOutputBuilder::copy_from_dictionary_after_max_distance(
   self : BrotliOutputBuilder,
-  distance : Int,
-  length : Int,
-  max_distance : Int,
+  distance : Int32,
+  length : Int32,
+  max_distance : Int32,
 ) -> Unit raise @common.FbrError {
   if length < @common.brotli_dictionary_min_word_length ||
     length > @common.brotli_dictionary_max_word_length {

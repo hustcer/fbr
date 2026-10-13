@@ -14,7 +14,7 @@ pub(all) struct BrotliStream {
 ///|
 /// Create a Brotli compression stream.
 pub fn BrotliStream::new(
-  opts? : BrotliOptions = BrotliOptions::default(),
+  opts~ : BrotliOptions = BrotliOptions::default(),
 ) -> BrotliStream {
   { ondata: None, opts, chunks: [], }
 }
@@ -33,7 +33,7 @@ pub fn BrotliStream::set_ondata(
 pub fn BrotliStream::push(
   self : BrotliStream,
   chunk : FixedArray[Byte],
-  final_? : Bool = false,
+  final_~ : Bool = false,
 ) -> Unit raise @common.FbrError {
   self.chunks.push(chunk)
   if final_ {

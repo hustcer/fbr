@@ -1,8 +1,8 @@
 ///|
 pub(all) struct BrotliDistanceRing {
-  distances : FixedArray[Int]
-  mut index : Int
-  mut last_distance_context : Int
+  distances : FixedArray[Int32]
+  mut index : Int32
+  mut last_distance_context : Int32
 }
 
 ///|
@@ -29,7 +29,7 @@ pub fn BrotliDistanceRing::clone(
 }
 
 ///|
-pub fn brotli_distance_ring_slot(index : Int) -> Int {
+pub fn brotli_distance_ring_slot(index : Int32) -> Int32 {
   // The ring has four slots, so a bit mask gives the same wraparound as
   // modulo 4, including negative indices used by short-distance codes.
   index & 3
@@ -38,8 +38,8 @@ pub fn brotli_distance_ring_slot(index : Int) -> Int {
 ///|
 pub fn BrotliDistanceRing::take_short_code(
   self : BrotliDistanceRing,
-  code : Int,
-) -> Int raise FbrError {
+  code : Int32,
+) -> Int32 raise FbrError {
   if code < 0 || code >= brotli_num_distance_short_codes {
     raise fbr_err(BrotliInvalidDistance, msg="invalid Brotli short distance")
   }
@@ -81,7 +81,7 @@ pub fn BrotliDistanceRing::compensate_dictionary_copy(
 ///|
 pub fn BrotliDistanceRing::record(
   self : BrotliDistanceRing,
-  distance : Int,
+  distance : Int32,
 ) -> Unit raise FbrError {
   if distance <= 0 {
     raise fbr_err(BrotliInvalidDistance, msg="invalid Brotli distance")
@@ -93,10 +93,10 @@ pub fn BrotliDistanceRing::record(
 
 ///|
 pub fn brotli_distance_extra_bits(
-  code : Int,
-  npostfix : Int,
-  ndirect : Int,
-) -> Int raise FbrError {
+  code : Int32,
+  npostfix : Int32,
+  ndirect : Int32,
+) -> Int32 raise FbrError {
   if code < 0 {
     raise fbr_err(BrotliInvalidDistance, msg="negative Brotli distance code")
   }
@@ -110,10 +110,10 @@ pub fn brotli_distance_extra_bits(
 
 ///|
 pub fn brotli_distance_offset(
-  code : Int,
-  npostfix : Int,
-  ndirect : Int,
-) -> Int raise FbrError {
+  code : Int32,
+  npostfix : Int32,
+  ndirect : Int32,
+) -> Int32 raise FbrError {
   if code < brotli_num_distance_short_codes {
     raise fbr_err(BrotliInvalidDistance, msg="short code has no direct offset")
   }

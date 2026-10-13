@@ -1,34 +1,34 @@
 ///|
-pub let brotli_transform_identity : Int = 0
+pub let brotli_transform_identity : Int32 = 0
 
 ///|
-pub let brotli_transform_omit_last_9 : Int = 9
+pub let brotli_transform_omit_last_9 : Int32 = 9
 
 ///|
-pub let brotli_transform_uppercase_first : Int = 10
+pub let brotli_transform_uppercase_first : Int32 = 10
 
 ///|
-pub let brotli_transform_uppercase_all : Int = 11
+pub let brotli_transform_uppercase_all : Int32 = 11
 
 ///|
-pub let brotli_transform_omit_first_1 : Int = 12
+pub let brotli_transform_omit_first_1 : Int32 = 12
 
 ///|
-pub let brotli_transform_omit_first_9 : Int = 20
+pub let brotli_transform_omit_first_9 : Int32 = 20
 
 ///|
-pub let brotli_transform_shift_first : Int = 21
+pub let brotli_transform_shift_first : Int32 = 21
 
 ///|
-pub let brotli_transform_shift_all : Int = 22
+pub let brotli_transform_shift_all : Int32 = 22
 
 ///|
-pub fn brotli_transform_count() -> Int {
+pub fn brotli_transform_count() -> Int32 {
   brotli_transform_triplets.length() / 3
 }
 
 ///|
-pub fn brotli_transform_string_offset(id : Int) -> Int raise FbrError {
+pub fn brotli_transform_string_offset(id : Int32) -> Int32 raise FbrError {
   if id < 0 || id >= brotli_transform_prefix_suffix_map.length() {
     raise fbr_err(
       BrotliInvalidTransform,
@@ -46,7 +46,7 @@ pub fn brotli_transform_string_offset(id : Int) -> Int raise FbrError {
 }
 
 ///|
-pub fn brotli_transform_string_length(id : Int) -> Int raise FbrError {
+pub fn brotli_transform_string_length(id : Int32) -> Int32 raise FbrError {
   brotli_transform_prefix_suffix[brotli_transform_string_offset(id)].to_int()
 }
 
@@ -63,8 +63,8 @@ pub fn brotli_ascii_upper(byte : Byte) -> Byte {
 ///|
 pub fn brotli_uppercase_first(
   buf : FixedArray[Byte],
-  offset : Int,
-  length : Int,
+  offset : Int32,
+  length : Int32,
 ) -> Unit {
   if length <= 0 {
     return
@@ -82,8 +82,8 @@ pub fn brotli_uppercase_first(
 ///|
 pub fn brotli_uppercase_all(
   buf : FixedArray[Byte],
-  offset : Int,
-  length : Int,
+  offset : Int32,
+  length : Int32,
 ) -> Unit {
   let mut index = offset
   let end = offset + length

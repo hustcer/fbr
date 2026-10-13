@@ -5,10 +5,10 @@
 /// runs this once per match, so eliminating the per-command allocation removes
 /// a `malloc`/GC cost from the hot path.
 priv struct BrotliCommand {
-  mut insert_length : Int
-  mut copy_length : Int
-  mut distance_code : Int
-  mut distance_context : Int
+  mut insert_length : Int32
+  mut copy_length : Int32
+  mut distance_code : Int32
+  mut distance_context : Int32
 }
 
 ///|
@@ -18,7 +18,7 @@ priv struct BrotliCommand {
 fn BrotliCommand::read_into(
   self : BrotliCommand,
   reader : BrotliBitReader,
-  command_tree : FixedArray[Int],
+  command_tree : FixedArray[Int32],
 ) -> Unit raise @common.FbrError {
   let symbol = brotli_read_symbol(
     reader, command_tree, @common.brotli_huffman_table_bits,
@@ -45,7 +45,7 @@ fn brotli_decode_compressed_metablock_body(
   reader : BrotliBitReader,
   header : BrotliCompressedMetablockHeader,
   output : BrotliOutputBuilder,
-  length : Int,
+  length : Int32,
   state : BrotliDecoderState,
 ) -> Unit raise @common.FbrError {
   let literal_blocks = BrotliBlockTracker::new_with_length(

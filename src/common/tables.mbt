@@ -1,38 +1,38 @@
 ///|
 /// Order in which Brotli code-length-code lengths are transmitted.
-pub let brotli_code_length_code_order : FixedArray[Int] = [
+pub let brotli_code_length_code_order : FixedArray[Int32] = [
   1, 2, 3, 4, 0, 5, 17, 6, 16, 7, 8, 9, 10, 11, 12, 13, 14, 15,
 ]
 
 ///|
 /// Static prefix-code lengths for complex Huffman code-length-code lengths.
-pub let brotli_code_length_prefix_length : FixedArray[Int] = [
+pub let brotli_code_length_prefix_length : FixedArray[Int32] = [
   2, 2, 2, 3, 2, 2, 2, 4, 2, 2, 2, 3, 2, 2, 2, 4,
 ]
 
 ///|
 /// Static prefix-code values for complex Huffman code-length-code lengths.
-pub let brotli_code_length_prefix_value : FixedArray[Int] = [
+pub let brotli_code_length_prefix_value : FixedArray[Int32] = [
   0, 4, 3, 2, 0, 4, 3, 1, 0, 4, 3, 2, 0, 4, 3, 5,
 ]
 
 ///|
 /// Base values for Brotli block-length prefix-code symbols.
-pub let brotli_block_length_bases : FixedArray[Int] = [
+pub let brotli_block_length_bases : FixedArray[Int32] = [
   1, 5, 9, 13, 17, 25, 33, 41, 49, 65, 81, 97, 113, 145, 177, 209, 241, 305, 369,
   497, 753, 1265, 2289, 4337, 8433, 16625,
 ]
 
 ///|
 /// Extra-bit counts for Brotli block-length prefix-code symbols.
-pub let brotli_block_length_extra_bits : FixedArray[Int] = [
+pub let brotli_block_length_extra_bits : FixedArray[Int32] = [
   2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 7, 8, 9, 10, 11, 12, 13,
   24,
 ]
 
 ///|
 /// UTF-8 literal context first-byte LUT (RFC 7932 §7.1).
-pub let brotli_utf8_lut1 : FixedArray[Int] = [
+pub let brotli_utf8_lut1 : FixedArray[Int32] = [
   0, 0, 0, 0, 0, 0, 0, 0, 0, 4, 4, 0, 0, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 8, 12, 16, 12, 12, 20, 12, 16, 24, 28, 12, 12, 32, 12, 36, 12, 44,
   44, 44, 44, 44, 44, 44, 44, 44, 44, 32, 32, 24, 40, 28, 12, 12, 48, 52, 52, 52,
@@ -48,7 +48,7 @@ pub let brotli_utf8_lut1 : FixedArray[Int] = [
 
 ///|
 /// UTF-8 literal context second-byte LUT (RFC 7932 §7.1).
-pub let brotli_utf8_lut2 : FixedArray[Int] = [
+pub let brotli_utf8_lut2 : FixedArray[Int32] = [
   0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
   0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2,
   2, 2, 2, 2, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
@@ -63,7 +63,7 @@ pub let brotli_utf8_lut2 : FixedArray[Int] = [
 
 ///|
 /// Signed literal context first-byte LUT (RFC 7932 §7.1).
-pub let brotli_signed_lut1 : FixedArray[Int] = [
+pub let brotli_signed_lut1 : FixedArray[Int32] = [
   0, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 16, 16, 16, 16, 16, 16, 16, 16,
   16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
   16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16, 16,
@@ -81,7 +81,7 @@ pub let brotli_signed_lut1 : FixedArray[Int] = [
 
 ///|
 /// Signed literal context second-byte LUT (RFC 7932 §7.1).
-pub let brotli_signed_lut2 : FixedArray[Int] = [
+pub let brotli_signed_lut2 : FixedArray[Int32] = [
   0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
   2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 2,
   2, 2, 2, 2, 2, 2, 2, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3,

@@ -23,8 +23,8 @@ test "hash and cache matches enforce the inclusive backward window boundary" {
           let (length, found_distance) = brotli_longest_previous_hash_match_with_cache(
             data, previous, position, config, cache,
           )
-          let lengths : Array[Int] = []
-          let distances : Array[Int] = []
+          let lengths : Array[Int32] = []
+          let distances : Array[Int32] = []
           brotli_bounded_previous_hash_matches_flat(
             data, previous, position, config, cache, lengths, distances,
           )
@@ -60,8 +60,8 @@ test "suffix matches skip expired equal roots and retain in-window descendants" 
   let right_child = FixedArray::make(data.length(), -1)
   let root = 0
   right_child[root] = position - 1008
-  let lengths : Array[Int] = []
-  let distances : Array[Int] = []
+  let lengths : Array[Int32] = []
+  let distances : Array[Int32] = []
   brotli_bounded_suffix_tree_collect_matches(
     data, left_child, right_child, root, position, config, lengths, distances, 0,
   )

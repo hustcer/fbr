@@ -1,9 +1,9 @@
 ///|
 fn BrotliOutputBuilder::copy_transformed_dictionary_word(
   self : BrotliOutputBuilder,
-  word_offset : Int,
-  word_length : Int,
-  transform_index : Int,
+  word_offset : Int32,
+  word_length : Int32,
+  transform_index : Int32,
 ) -> Unit raise @common.FbrError {
   if transform_index < 0 || transform_index >= @common.brotli_transform_count() {
     raise @common.fbr_err(

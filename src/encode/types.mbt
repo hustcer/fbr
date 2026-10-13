@@ -2,11 +2,11 @@
 /// future suffix-tree/Zopfli backend.
 pub(all) struct BrotliOptions {
   /// Compression quality, from 0 (fastest) to 11 (maximum compression).
-  quality : Int
+  quality : Int32
   /// Standard Brotli window size in bits, from 10 to 24.
-  window_bits : Int
+  window_bits : Int32
   /// Maximum allowed uncompressed input size.
-  max_input_size : Int
+  max_input_size : Int32
 } derive(Debug)
 
 ///|

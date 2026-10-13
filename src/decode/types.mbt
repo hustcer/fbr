@@ -9,9 +9,9 @@ pub(all) struct UnbrotliOptions {
   /// Optional pre-allocated output buffer; when supplied, it must fit the full output.
   out : FixedArray[Byte]?
   /// Maximum allowed uncompressed output size.
-  max_output_size : Int
+  max_output_size : Int32
   /// Maximum allowed compressed input size.
-  max_input_size : Int
+  max_input_size : Int32
 } derive(Debug)
 
 ///|

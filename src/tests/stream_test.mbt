@@ -1,8 +1,8 @@
 ///|
 fn test_slice(
   data : FixedArray[Byte],
-  start : Int,
-  end : Int,
+  start : Int32,
+  end : Int32,
 ) -> FixedArray[Byte] {
   let out = FixedArray::make(end - start, b'\x00')
   if out.length() > 0 {
@@ -109,7 +109,7 @@ fn bytes_eq(a : FixedArray[Byte], b : FixedArray[Byte]) -> Bool {
 ///|
 /// Mildly repetitive payload so quality-11 compression emits back-references
 /// (exercising the distance-ring rollback), not just stored literals.
-fn sample_data(n : Int) -> FixedArray[Byte] {
+fn sample_data(n : Int32) -> FixedArray[Byte] {
   let data = FixedArray::make(n, b'\x00')
   for i in 0..<n {
     data[i] = ((i * 7) & 0x3f).to_byte()

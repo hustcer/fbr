@@ -1,13 +1,13 @@
 ///|
 priv struct BrotliDictionaryEncodeIndex {
-  table : FixedArray[Int]
-  next : FixedArray[Int]
-  lengths : FixedArray[Int]
-  output_lengths : FixedArray[Int]
-  word_indices : FixedArray[Int]
-  transforms : FixedArray[Int]
+  table : FixedArray[Int32]
+  next : FixedArray[Int32]
+  lengths : FixedArray[Int32]
+  output_lengths : FixedArray[Int32]
+  word_indices : FixedArray[Int32]
+  transforms : FixedArray[Int32]
   /// Start of each entry's transformed output bytes in `output_pool`.
-  output_offsets : FixedArray[Int]
+  output_offsets : FixedArray[Int32]
   /// Every entry's transformed output bytes, materialized once at build
   /// time so match verification is a flat byte compare instead of
   /// re-running the per-byte transform machinery.
@@ -19,19 +19,19 @@ priv struct BrotliDictionaryEncodeIndex {
 /// transformed output bytes to `pool`, which is frozen into the final
 /// index's `output_pool`.
 priv struct BrotliDictionaryIndexBuilder {
-  table : FixedArray[Int]
-  next : FixedArray[Int]
-  lengths : FixedArray[Int]
-  output_lengths : FixedArray[Int]
-  word_indices : FixedArray[Int]
-  transforms : FixedArray[Int]
-  output_offsets : FixedArray[Int]
+  table : FixedArray[Int32]
+  next : FixedArray[Int32]
+  lengths : FixedArray[Int32]
+  output_lengths : FixedArray[Int32]
+  word_indices : FixedArray[Int32]
+  transforms : FixedArray[Int32]
+  output_offsets : FixedArray[Int32]
   pool : Array[Byte]
 }
 
 ///|
 fn brotli_dictionary_index_builder_new(
-  total : Int,
+  total : Int32,
 ) -> BrotliDictionaryIndexBuilder {
   {
     table: FixedArray::make(brotli_dictionary_encode_hash_size, -1),
@@ -62,13 +62,13 @@ fn brotli_dictionary_index_builder_finish(
 }
 
 ///|
-let brotli_dictionary_encode_hash_size : Int = 32768
+let brotli_dictionary_encode_hash_size : Int32 = 32768
 
 ///|
-let brotli_dictionary_encode_hash_mask : Int = 32767
+let brotli_dictionary_encode_hash_mask : Int32 = 32767
 
 ///|
-fn brotli_dictionary_identity_word_total() -> Int {
+fn brotli_dictionary_identity_word_total() -> Int32 {
   let mut total = 0
   for
     length in @common.brotli_dictionary_min_word_length..<=@common.brotli_dictionary_max_word_length {
@@ -81,7 +81,7 @@ fn brotli_dictionary_identity_word_total() -> Int {
 }
 
 ///|
-fn brotli_dictionary_encode_entry_capacity() -> Int {
+fn brotli_dictionary_encode_entry_capacity() -> Int32 {
   brotli_dictionary_identity_word_total() *
   (
     brotli_dictionary_same_length_transform_count() +
@@ -90,7 +90,7 @@ fn brotli_dictionary_encode_entry_capacity() -> Int {
 }
 
 ///|
-fn brotli_dictionary_mixed_encode_entry_capacity() -> Int {
+fn brotli_dictionary_mixed_encode_entry_capacity() -> Int32 {
   brotli_dictionary_identity_word_total() *
   (
     brotli_dictionary_same_length_transform_count() +
@@ -99,16 +99,16 @@ fn brotli_dictionary_mixed_encode_entry_capacity() -> Int {
 }
 
 ///|
-fn brotli_dictionary_hash_update(hash : Int, value : Int) -> Int {
+fn brotli_dictionary_hash_update(hash : Int32, value : Int32) -> Int32 {
   ((hash << 5) - hash + value) & 0x7fffffff
 }
 
 ///|
 fn brotli_dictionary_hash_data(
   data : FixedArray[Byte],
-  offset : Int,
-  length : Int,
-) -> Int {
+  offset : Int32,
+  length : Int32,
+) -> Int32 {
   let mut hash = brotli_dictionary_hash_update(17, length)
   for i in 0..<length {
     hash = brotli_dictionary_hash_update(hash, data[offset + i].to_int())
@@ -117,15 +117,15 @@ fn brotli_dictionary_hash_data(
 }
 
 ///|
-fn brotli_dictionary_word_offset(length : Int, word_index : Int) -> Int {
+fn brotli_dictionary_word_offset(length : Int32, word_index : Int32) -> Int32 {
   @common.brotli_dictionary_offsets_by_length[length] + word_index * length
 }
 
 ///|
 fn brotli_dictionary_word_byte_at(
-  length : Int,
-  word_index : Int,
-  byte_index : Int,
+  length : Int32,
+  word_index : Int32,
+  byte_index : Int32,
 ) -> Byte {
   @common.brotli_dictionary_data[brotli_dictionary_word_offset(
     length, word_index,
@@ -136,8 +136,8 @@ fn brotli_dictionary_word_byte_at(
 ///|
 fn brotli_dictionary_transformed_byte(
   value : Byte,
-  transform_type : Int,
-  byte_index : Int,
+  transform_type : Int32,
+  byte_index : Int32,
 ) -> Byte {
   if transform_type == @common.brotli_transform_uppercase_all ||
     (
@@ -151,35 +151,35 @@ fn brotli_dictionary_transformed_byte(
 }
 
 ///|
-fn brotli_dictionary_transform_type(transform_index : Int) -> Int {
+fn brotli_dictionary_transform_type(transform_index : Int32) -> Int32 {
   @common.brotli_transform_triplets[transform_index * 3 + 1]
 }
 
 ///|
-fn brotli_dictionary_transform_prefix_length(transform_index : Int) -> Int {
+fn brotli_dictionary_transform_prefix_length(transform_index : Int32) -> Int32 {
   let prefix_id = @common.brotli_transform_triplets[transform_index * 3]
   @common.brotli_transform_prefix_suffix[@common.brotli_transform_prefix_suffix_map[prefix_id]].to_int()
 }
 
 ///|
-fn brotli_dictionary_transform_suffix_length(transform_index : Int) -> Int {
+fn brotli_dictionary_transform_suffix_length(transform_index : Int32) -> Int32 {
   let suffix_id = @common.brotli_transform_triplets[transform_index * 3 + 2]
   @common.brotli_transform_prefix_suffix[@common.brotli_transform_prefix_suffix_map[suffix_id]].to_int()
 }
 
 ///|
-let brotli_dictionary_extra_transforms : FixedArray[Int] = [
+let brotli_dictionary_extra_transforms : FixedArray[Int32] = [
   1, 4, 10, 12, 16, 25, 28, 38, 46, 47, 49, 60,
 ]
 
 ///|
-let brotli_dictionary_same_length_transforms : FixedArray[Int] = [0, 9, 44]
+let brotli_dictionary_same_length_transforms : FixedArray[Int32] = [0, 9, 44]
 
 ///|
-let brotli_dictionary_mixed_extra_transforms : FixedArray[Int] = [1, 4]
+let brotli_dictionary_mixed_extra_transforms : FixedArray[Int32] = [1, 4]
 
 ///|
-fn brotli_dictionary_same_length_transform(transform_index : Int) -> Bool {
+fn brotli_dictionary_same_length_transform(transform_index : Int32) -> Bool {
   let transform_type = brotli_dictionary_transform_type(transform_index)
   (
     transform_type == @common.brotli_transform_identity ||
@@ -191,12 +191,12 @@ fn brotli_dictionary_same_length_transform(transform_index : Int) -> Bool {
 }
 
 ///|
-fn brotli_dictionary_extra_transform_count() -> Int {
+fn brotli_dictionary_extra_transform_count() -> Int32 {
   brotli_dictionary_extra_transforms.length()
 }
 
 ///|
-fn brotli_dictionary_selected_extra_transform(transform_index : Int) -> Bool {
+fn brotli_dictionary_selected_extra_transform(transform_index : Int32) -> Bool {
   for i in 0..<brotli_dictionary_extra_transforms.length() {
     if brotli_dictionary_extra_transforms[i] == transform_index {
       return true
@@ -206,7 +206,7 @@ fn brotli_dictionary_selected_extra_transform(transform_index : Int) -> Bool {
 }
 
 ///|
-fn brotli_dictionary_same_length_transform_count() -> Int {
+fn brotli_dictionary_same_length_transform_count() -> Int32 {
   let mut count = 0
   for transform_index in 0..<@common.brotli_transform_count() {
     if brotli_dictionary_same_length_transform(transform_index) {
@@ -218,8 +218,8 @@ fn brotli_dictionary_same_length_transform_count() -> Int {
 
 ///|
 fn brotli_dictionary_word_has_ascii_lower(
-  length : Int,
-  word_index : Int,
+  length : Int32,
+  word_index : Int32,
 ) -> Bool {
   for i in 0..<length {
     let value = brotli_dictionary_word_byte_at(length, word_index, i).to_int()
@@ -231,7 +231,7 @@ fn brotli_dictionary_word_has_ascii_lower(
 }
 
 ///|
-fn brotli_dictionary_word_is_ascii(length : Int, word_index : Int) -> Bool {
+fn brotli_dictionary_word_is_ascii(length : Int32, word_index : Int32) -> Bool {
   for i in 0..<length {
     if brotli_dictionary_word_byte_at(length, word_index, i).to_int() >= 128 {
       return false
@@ -241,7 +241,7 @@ fn brotli_dictionary_word_is_ascii(length : Int, word_index : Int) -> Bool {
 }
 
 ///|
-fn brotli_dictionary_transform_source_start(transform_type : Int) -> Int {
+fn brotli_dictionary_transform_source_start(transform_type : Int32) -> Int32 {
   if transform_type >= @common.brotli_transform_omit_first_1 &&
     transform_type <= @common.brotli_transform_omit_first_9 {
     transform_type - (@common.brotli_transform_omit_first_1 - 1)
@@ -252,9 +252,9 @@ fn brotli_dictionary_transform_source_start(transform_type : Int) -> Int {
 
 ///|
 fn brotli_dictionary_transform_source_length(
-  length : Int,
-  transform_type : Int,
-) -> Int {
+  length : Int32,
+  transform_type : Int32,
+) -> Int32 {
   if transform_type <= @common.brotli_transform_omit_last_9 {
     length - transform_type
   } else if transform_type >= @common.brotli_transform_omit_first_1 &&
@@ -267,9 +267,9 @@ fn brotli_dictionary_transform_source_length(
 
 ///|
 fn brotli_dictionary_transform_output_length(
-  length : Int,
-  transform_index : Int,
-) -> Int {
+  length : Int32,
+  transform_index : Int32,
+) -> Int32 {
   let transform_type = brotli_dictionary_transform_type(transform_index)
   if transform_type == @common.brotli_transform_shift_first ||
     transform_type == @common.brotli_transform_shift_all {
@@ -299,8 +299,8 @@ fn brotli_dictionary_transform_output_length(
 
 ///|
 fn brotli_dictionary_transform_string_byte(
-  string_id : Int,
-  byte_index : Int,
+  string_id : Int32,
+  byte_index : Int32,
 ) -> Byte {
   @common.brotli_transform_prefix_suffix[@common.brotli_transform_prefix_suffix_map[string_id] +
   1 +
@@ -309,10 +309,10 @@ fn brotli_dictionary_transform_string_byte(
 
 ///|
 fn brotli_dictionary_transform_output_byte(
-  length : Int,
-  word_index : Int,
-  transform_index : Int,
-  output_index : Int,
+  length : Int32,
+  word_index : Int32,
+  transform_index : Int32,
+  output_index : Int32,
 ) -> Byte {
   let triplet_offset = transform_index * 3
   let prefix_id = @common.brotli_transform_triplets[triplet_offset]
@@ -346,9 +346,9 @@ fn brotli_dictionary_transform_output_byte(
 
 ///|
 fn brotli_dictionary_transform_allowed(
-  length : Int,
-  word_index : Int,
-  transform_index : Int,
+  length : Int32,
+  word_index : Int32,
+  transform_index : Int32,
 ) -> Bool {
   if !brotli_dictionary_same_length_transform(transform_index) &&
     !brotli_dictionary_selected_extra_transform(transform_index) {
@@ -381,11 +381,11 @@ fn brotli_dictionary_transform_allowed(
 ///|
 fn brotli_add_dictionary_encode_entry(
   builder : BrotliDictionaryIndexBuilder,
-  entry : Int,
-  length : Int,
-  word_index : Int,
-  transform_index : Int,
-) -> Int {
+  entry : Int32,
+  length : Int32,
+  word_index : Int32,
+  transform_index : Int32,
+) -> Int32 {
   brotli_add_dictionary_encode_entry_with_min_output(
     builder, entry, length, word_index, transform_index, @common.brotli_dictionary_min_word_length,
   )
@@ -394,12 +394,12 @@ fn brotli_add_dictionary_encode_entry(
 ///|
 fn brotli_add_dictionary_encode_entry_with_min_output(
   builder : BrotliDictionaryIndexBuilder,
-  entry : Int,
-  length : Int,
-  word_index : Int,
-  transform_index : Int,
-  min_output_length : Int,
-) -> Int {
+  entry : Int32,
+  length : Int32,
+  word_index : Int32,
+  transform_index : Int32,
+  min_output_length : Int32,
+) -> Int32 {
   let output_length = brotli_dictionary_transform_output_length(
     length, transform_index,
   )
@@ -456,7 +456,7 @@ fn brotli_build_dictionary_encode_index() -> BrotliDictionaryEncodeIndex {
 
 ///|
 fn brotli_build_dictionary_encode_index_min_output(
-  min_output_length : Int,
+  min_output_length : Int32,
 ) -> BrotliDictionaryEncodeIndex {
   let total = brotli_dictionary_mixed_encode_entry_capacity()
   let builder = brotli_dictionary_index_builder_new(total)
@@ -579,9 +579,9 @@ fn brotli_mixed_dictionary_may_pay(data : FixedArray[Byte]) -> Bool {
 /// the transform machinery, but a flat pool compare.
 fn brotli_dictionary_entry_matches(
   index : BrotliDictionaryEncodeIndex,
-  entry : Int,
+  entry : Int32,
   data : FixedArray[Byte],
-  position : Int,
+  position : Int32,
 ) -> Bool {
   let offset = index.output_offsets[entry]
   let output_length = index.output_lengths[entry]
@@ -594,7 +594,10 @@ fn brotli_dictionary_entry_matches(
 }
 
 ///|
-fn brotli_encoder_max_distance(output_len : Int, window_bits : Int) -> Int {
+fn brotli_encoder_max_distance(
+  output_len : Int32,
+  window_bits : Int32,
+) -> Int32 {
   let cap = (1 << window_bits) - @common.brotli_window_gap
   if output_len < cap {
     output_len
@@ -607,10 +610,10 @@ fn brotli_encoder_max_distance(output_len : Int, window_bits : Int) -> Int {
 fn brotli_find_identity_dictionary_match(
   index : BrotliDictionaryEncodeIndex,
   data : FixedArray[Byte],
-  position : Int,
-  global_position : Int,
-  window_bits : Int,
-) -> (Int, Int, Int)? {
+  position : Int32,
+  global_position : Int32,
+  window_bits : Int32,
+) -> (Int32, Int32, Int32)? {
   if position > 0 && brotli_dictionary_word_byte(data[position - 1]) {
     return None
   }
@@ -657,8 +660,8 @@ fn brotli_find_identity_dictionary_match(
 fn brotli_build_identity_dictionary_commands(
   data : FixedArray[Byte],
   hash_config : BrotliHashConfig,
-  base_offset : Int,
-  window_bits : Int,
+  base_offset : Int32,
+  window_bits : Int32,
 ) -> Array[BrotliEncodeCommand]? {
   if data.length() < @common.brotli_dictionary_min_word_length ||
     data.length() > 4096 {
@@ -725,10 +728,10 @@ fn brotli_build_identity_dictionary_commands(
 fn brotli_build_mixed_dictionary_lz77_commands(
   data : FixedArray[Byte],
   hash_config : BrotliHashConfig,
-  base_offset : Int,
-  window_bits : Int,
+  base_offset : Int32,
+  window_bits : Int32,
 ) -> Array[BrotliEncodeCommand]? {
-  let distance_cache : FixedArray[Int] = [4, 11, 15, 16]
+  let distance_cache : FixedArray[Int32] = [4, 11, 15, 16]
   brotli_build_mixed_dictionary_lz77_commands_with_distance_cache(
     data, hash_config, base_offset, window_bits, distance_cache,
   )
@@ -738,9 +741,9 @@ fn brotli_build_mixed_dictionary_lz77_commands(
 fn brotli_build_mixed_dictionary_lz77_command_candidate(
   data : FixedArray[Byte],
   hash_config : BrotliHashConfig,
-  base_offset : Int,
-  window_bits : Int,
-  distance_cache : FixedArray[Int],
+  base_offset : Int32,
+  window_bits : Int32,
+  distance_cache : FixedArray[Int32],
 ) -> BrotliCommandCandidate? {
   // Dictionary copies do not update Brotli's recent-distance ring, but the
   // interleaved LZ77 copies do. Preserve that terminal state for the selected
@@ -759,9 +762,9 @@ fn brotli_build_mixed_dictionary_lz77_command_candidate(
 fn brotli_build_mixed_dictionary_lz77_commands_with_distance_cache(
   data : FixedArray[Byte],
   hash_config : BrotliHashConfig,
-  base_offset : Int,
-  window_bits : Int,
-  distance_cache : FixedArray[Int],
+  base_offset : Int32,
+  window_bits : Int32,
+  distance_cache : FixedArray[Int32],
 ) -> Array[BrotliEncodeCommand]? {
   if data.length() < 8192 ||
     data.length() > brotli_hash_max_input_length(hash_config) {

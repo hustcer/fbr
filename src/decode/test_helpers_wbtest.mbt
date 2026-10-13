@@ -7,7 +7,7 @@
 
 ///|
 /// Write bits to data at bit position p (test helper).
-fn wbits(d : FixedArray[Byte], p : Int, v : Int) -> Unit {
+fn wbits(d : FixedArray[Byte], p : Int32, v : Int32) -> Unit {
   let v = v << (p & 7)
   let o = p / 8
   d[o] = (d[o].to_int() | v).to_byte()
@@ -18,7 +18,7 @@ fn wbits(d : FixedArray[Byte], p : Int, v : Int) -> Unit {
 
 ///|
 /// Write 16+ bits to data at bit position p (test helper).
-fn wbits16(d : FixedArray[Byte], p : Int, v : Int) -> Unit {
+fn wbits16(d : FixedArray[Byte], p : Int32, v : Int32) -> Unit {
   let v = v << (p & 7)
   let o = p / 8
   d[o] = (d[o].to_int() | v).to_byte()
@@ -38,9 +38,9 @@ fn wbits16(d : FixedArray[Byte], p : Int, v : Int) -> Unit {
 /// invalid sequence.
 fn str_from_u8(
   data : FixedArray[Byte],
-  latin1? : Bool = false,
-  offset? : Int = 0,
-  len? : Int = -1,
+  latin1~ : Bool = false,
+  offset~ : Int32 = 0,
+  len~ : Int32 = -1,
 ) -> String raise FbrError {
   let actual_len = if len < 0 { data.length() - offset } else { len }
   let end = offset + actual_len

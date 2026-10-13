@@ -15,9 +15,9 @@ let brotli_dictionary_size_bits_by_length = @common.brotli_dictionary_size_bits_
 
 ///|
 fn brotli_literal_context_id(
-  mode : Int,
-  previous_byte : Int,
-  previous_byte2 : Int,
-) -> Int raise FbrError {
+  mode : Int32,
+  previous_byte : Int32,
+  previous_byte2 : Int32,
+) -> Int32 raise FbrError {
   @common.brotli_literal_context_id(mode, previous_byte, previous_byte2)
 }

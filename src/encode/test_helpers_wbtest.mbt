@@ -1,7 +1,7 @@
 // Shared white-box test helpers for the Brotli encoder tests.
 
 ///|
-fn str_to_u8(s : String, latin1? : Bool = false) -> FixedArray[Byte] {
+fn str_to_u8(s : String, latin1~ : Bool = false) -> FixedArray[Byte] {
   if latin1 {
     let ar = FixedArray::make(s.length(), b'\x00')
     for i in 0..<s.length() {

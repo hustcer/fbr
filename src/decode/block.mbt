@@ -1,7 +1,7 @@
 ///|
 fn brotli_decode_var_len_uint8(
   reader : BrotliBitReader,
-) -> Int raise @common.FbrError {
+) -> Int32 raise @common.FbrError {
   if reader.take_bits(1) == 0U {
     0
   } else {
@@ -17,15 +17,15 @@ fn brotli_decode_var_len_uint8(
 ///|
 fn brotli_read_block_type_count(
   reader : BrotliBitReader,
-) -> Int raise @common.FbrError {
+) -> Int32 raise @common.FbrError {
   brotli_decode_var_len_uint8(reader) + 1
 }
 
 ///|
 fn brotli_read_block_length(
   reader : BrotliBitReader,
-  table : FixedArray[Int],
-) -> Int raise @common.FbrError {
+  table : FixedArray[Int32],
+) -> Int32 raise @common.FbrError {
   let code = brotli_read_symbol(
     reader, table, @common.brotli_huffman_table_bits,
   )
@@ -42,17 +42,17 @@ fn brotli_read_block_length(
 
 ///|
 priv struct BrotliBlockTracker {
-  num_types : Int
-  mut current_type : Int
-  mut previous_type_2 : Int
-  mut previous_type_1 : Int
-  mut remaining : Int
+  num_types : Int32
+  mut current_type : Int32
+  mut previous_type_2 : Int32
+  mut previous_type_1 : Int32
+  mut remaining : Int32
 }
 
 ///|
 fn BrotliBlockTracker::new_with_length(
-  num_types : Int,
-  initial_length : Int,
+  num_types : Int32,
+  initial_length : Int32,
 ) -> BrotliBlockTracker raise @common.FbrError {
   if num_types < 1 {
     raise @common.fbr_err(
@@ -78,8 +78,8 @@ fn BrotliBlockTracker::new_with_length(
 ///|
 fn BrotliBlockTracker::resolve_type_code(
   self : BrotliBlockTracker,
-  code : Int,
-) -> Int raise @common.FbrError {
+  code : Int32,
+) -> Int32 raise @common.FbrError {
   if self.num_types == 1 {
     self.current_type = 0
     return 0
@@ -106,8 +106,8 @@ fn BrotliBlockTracker::resolve_type_code(
 ///|
 fn BrotliBlockTracker::switch_with_code(
   self : BrotliBlockTracker,
-  code : Int,
-  length : Int,
+  code : Int32,
+  length : Int32,
 ) -> Unit raise @common.FbrError {
   if length < 1 {
     raise @common.fbr_err(

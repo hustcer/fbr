@@ -1,10 +1,10 @@
 ///|
 fn brotli_suffix_tree_compare(
   data : FixedArray[Byte],
-  left_pos : Int,
-  right_pos : Int,
-  max_match_length : Int,
-) -> (Int, Int) {
+  left_pos : Int32,
+  right_pos : Int32,
+  max_match_length : Int32,
+) -> (Int32, Int32) {
   let len = data.length()
   let mut matched = 0
   while matched < max_match_length &&
@@ -34,12 +34,12 @@ fn brotli_suffix_tree_compare(
 ///|
 fn brotli_bounded_suffix_tree_insert(
   data : FixedArray[Byte],
-  left_child : FixedArray[Int],
-  right_child : FixedArray[Int],
-  root : Int,
-  position : Int,
+  left_child : FixedArray[Int32],
+  right_child : FixedArray[Int32],
+  root : Int32,
+  position : Int32,
   config : BrotliHashConfig,
-) -> Int {
+) -> Int32 {
   if root < 0 {
     return position
   }
@@ -74,14 +74,14 @@ fn brotli_bounded_suffix_tree_insert(
 ///|
 fn brotli_bounded_suffix_tree_collect_matches(
   data : FixedArray[Byte],
-  left_child : FixedArray[Int],
-  right_child : FixedArray[Int],
-  root : Int,
-  position : Int,
+  left_child : FixedArray[Int32],
+  right_child : FixedArray[Int32],
+  root : Int32,
+  position : Int32,
   config : BrotliHashConfig,
-  lengths : Array[Int],
-  distances : Array[Int],
-  start : Int,
+  lengths : Array[Int32],
+  distances : Array[Int32],
+  start : Int32,
 ) -> Unit {
   let mut node = root
   let mut checks = 0
@@ -126,9 +126,9 @@ fn brotli_bounded_suffix_tree_collect_matches(
 /// (plus one struct per candidate). Three flat buffers keep the object count
 /// constant regardless of input length.
 priv struct BrotliSuffixMatchTable {
-  offsets : FixedArray[Int]
-  lengths : Array[Int]
-  distances : Array[Int]
+  offsets : FixedArray[Int32]
+  lengths : Array[Int32]
+  distances : Array[Int32]
 }
 
 ///|
@@ -138,8 +138,8 @@ fn brotli_bounded_suffix_tree_match_table(
 ) -> BrotliSuffixMatchTable {
   let len = data.length()
   let offsets = FixedArray::make(len + 1, 0)
-  let lengths : Array[Int] = []
-  let distances : Array[Int] = []
+  let lengths : Array[Int32] = []
+  let distances : Array[Int32] = []
   let left_child = FixedArray::make(len, -1)
   let right_child = FixedArray::make(len, -1)
   let mut root = -1
