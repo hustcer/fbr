@@ -12,11 +12,11 @@ fn[T] assert_fbr_error(
 }
 
 ///|
-fn[T] capture_fbr_result(f : () -> T raise FbrError) -> Result[T, FbrError] {
+fn[T] capture_fbr_success(f : () -> T raise FbrError) -> T? {
   try f() catch {
-    e => Err(e)
+    _ => None
   } noraise {
-    value => Ok(value)
+    value => Some(value)
   }
 }
 
@@ -1266,21 +1266,21 @@ fn assert_command_prefix_matches_reference(
   copy_length : Int32,
   mode : Int32,
 ) -> Unit raise {
-  let direct_result = capture_fbr_result(() => {
+  let direct_result = capture_fbr_success(() => {
     brotli_command_prefix_for_mode(insert_length, copy_length, mode)
   })
-  let reference_result = capture_fbr_result(() => {
+  let reference_result = capture_fbr_success(() => {
     brotli_reference_command_prefix_for_mode(insert_length, copy_length, mode)
   })
   match (direct_result, reference_result) {
-    (Ok(direct), Ok(reference)) => {
+    (Some(direct), Some(reference)) => {
       assert_eq(direct.symbol, reference.symbol)
       assert_eq(direct.insert_extra, reference.insert_extra)
       assert_eq(direct.copy_extra, reference.copy_extra)
       assert_eq(direct.insert_extra_bits, reference.insert_extra_bits)
       assert_eq(direct.copy_extra_bits, reference.copy_extra_bits)
     }
-    (Err(_), Err(_)) => ()
+    (None, None) => ()
     _ => fail("command prefix lookup diverged from reference scan")
   }
 }
