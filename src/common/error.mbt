@@ -4,6 +4,7 @@
 /// The public decode/encode APIs raise `FbrError` with one of these codes. The
 /// code is intended for programmatic handling while the message gives a
 /// human-readable explanation.
+#derive(Eq, Debug)
 pub(all) enum FbrErrorCode {
   /// The input ended before the stream could be fully decoded.
   UnexpectedEOF
@@ -32,7 +33,7 @@ pub(all) enum FbrErrorCode {
   BrotliReserved
   /// Brotli padding bits at end of stream are non-zero.
   BrotliInvalidPadding
-} derive(Eq, Debug)
+}
 
 ///|
 pub extend FbrErrorCode with Eq::{equal, not_equal}

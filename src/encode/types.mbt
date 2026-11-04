@@ -1,5 +1,6 @@
 ///|
 /// future suffix-tree/Zopfli backend.
+#derive(Debug)
 pub(all) struct BrotliOptions {
   /// Compression quality, from 0 (fastest) to 11 (maximum compression).
   quality : Int32
@@ -7,7 +8,7 @@ pub(all) struct BrotliOptions {
   window_bits : Int32
   /// Maximum allowed uncompressed input size.
   max_input_size : Int32
-} derive(Debug)
+}
 
 ///|
 pub extend BrotliOptions with Debug::{to_repr}

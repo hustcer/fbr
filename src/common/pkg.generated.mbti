@@ -202,6 +202,7 @@ pub fn BrotliDistanceRing::new() -> Self
 pub fn BrotliDistanceRing::record(Self, Int32) -> Unit raise FbrError
 pub fn BrotliDistanceRing::take_short_code(Self, Int32) -> Int32 raise FbrError
 
+#derive(Eq, @debug.Debug)
 pub(all) enum FbrErrorCode {
   UnexpectedEOF
   InvalidUTF8
@@ -216,7 +217,7 @@ pub(all) enum FbrErrorCode {
   BrotliLargeWindowNotSupported
   BrotliReserved
   BrotliInvalidPadding
-} derive(Eq, @debug.Debug)
+}
 pub fn FbrErrorCode::equal(Self, Self) -> Bool
 pub fn FbrErrorCode::not_equal(Self, Self) -> Bool
 pub fn FbrErrorCode::output(Self, &Logger) -> Unit

@@ -12,11 +12,12 @@ pub fn unbrotli_sync(FixedArray[Byte], opts? : UnbrotliOptions) -> FixedArray[By
 // Errors
 
 // Types and methods
+#derive(@debug.Debug)
 pub(all) struct UnbrotliOptions {
   out : FixedArray[Byte]?
   max_output_size : Int32
   max_input_size : Int32
-} derive(@debug.Debug)
+}
 pub fn UnbrotliOptions::default() -> Self
 pub fn UnbrotliOptions::to_repr(Self) -> @debug.Repr
 

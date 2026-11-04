@@ -12,11 +12,12 @@ pub fn brotli_sync(FixedArray[Byte], opts? : BrotliOptions) -> FixedArray[Byte] 
 // Errors
 
 // Types and methods
+#derive(@debug.Debug)
 pub(all) struct BrotliOptions {
   quality : Int32
   window_bits : Int32
   max_input_size : Int32
-} derive(@debug.Debug)
+}
 pub fn BrotliOptions::default() -> Self
 pub fn BrotliOptions::to_repr(Self) -> @debug.Repr
 
