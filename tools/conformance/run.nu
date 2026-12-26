@@ -135,7 +135,7 @@ def write-temp-test [fixture: record]: nothing -> string {
       ""
       "///|"
       $"test \"($test_name)\" {"
-      "  let result : Result[FixedArray[Byte], FbrError] = try? unbrotli_sync(brotli_conformance_compressed)"
+      "  let result : Result[FixedArray[Byte], FbrError] = try Ok(unbrotli_sync(brotli_conformance_compressed)) catch { e => Err(e) }"
       "  guard result is Ok(actual) else {"
       "    guard result is Err(FbrError(code~, message~)) else {"
       "      fail(\"expected Brotli conformance decode result\")"

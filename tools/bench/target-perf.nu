@@ -210,10 +210,10 @@ fn brotli_target_perf_read_file() -> FixedArray[Byte] {
 ` : "";
 let body;
 if (mode === "decode") {
-  body = `    let result = try? @fbr.unbrotli_sync(
+  body = `    let result : Result[FixedArray[Byte], @fbr.FbrError] = try Ok(@fbr.unbrotli_sync(
       input,
       opts={ out: None, max_output_size: ${maxOutput}, max_input_size: input.length() + 1 },
-    )
+    )) catch { e => Err(e) }
     match result {
       Ok(decoded) => total += decoded.length()
       Err(_) => {
@@ -222,10 +222,10 @@ if (mode === "decode") {
       }
     }`;
 } else if (mode === "encode") {
-  body = `    let result = try? @fbr.brotli_sync(
+  body = `    let result : Result[FixedArray[Byte], @fbr.FbrError] = try Ok(@fbr.brotli_sync(
       input,
       opts={ quality: ${quality}, window_bits: 22, max_input_size: input.length() + 1 },
-    )
+    )) catch { e => Err(e) }
     match result {
       Ok(encoded) => {
         if total == 0 {

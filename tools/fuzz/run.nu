@@ -117,9 +117,9 @@ def test-source [path: string index: int batch_index: int]: nothing -> string {
     "///|"
     $"test \"($test_name)\" {"
     ([
-      "  let result : Result[FixedArray[Byte], FbrError] = try? unbrotli_sync("
+      "  let result : Result[FixedArray[Byte], FbrError] = try Ok(unbrotli_sync("
       $input_name
-      ")"
+      ")) catch { e => Err(e) }"
     ] | str join)
     "  match result {"
     "    Ok(_) => ()"
