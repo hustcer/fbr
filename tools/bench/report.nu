@@ -323,6 +323,7 @@ def render-report [
       "- q0 and q1 use fast greedy LZ77 + Huffman compression (close to Google Brotli's low-quality compression ratio; see the measured tables below)."
       "- q10 stays on the fast greedy high-quality path: much faster than Google but still larger in the high-quality range."
       "- q11 runs a bounded optimal-parse pass for every chunk up to 1 MiB, trading encode speed for a smaller stream than q10; it is still larger than Google's full Zopfli output. Its encode cost grows with input: about 2.1x Google at 128 KiB, and roughly 2.4x-2.7x between 256 KiB and 1 MiB, so q11 is the one quality that is not held to the ~250% encode-time ceiling."
+      "- **Interpreting `Slowdown min`:** MoonBit executes all repeats inside one process, whereas Google Brotli CLI spawns a new `brotli` process on every repeat. On short operations (roughly <10 ms, e.g. `silesia-64k` low/mid qualities and `silesia-1m` decode), CLI or OS process-spawn overhead can shift `Google min ms` by 1-2+ ms across runs or tool upgrades, artificially inflating or deflating `Slowdown min`. When tracking `fbr` performance across commits, rely primarily on absolute `MoonBit min ms` and `MoonBit bytes` (`Size overhead`) rather than `Slowdown min` alone."
       ""
       "## Environment"
       ""
@@ -356,7 +357,8 @@ def render-report [
       "## Notes"
       ""
       "- Timing is command-harness timing, not an isolated in-process library microbenchmark."
-      "- MoonBit per-operation times amortize one `moon run` process start across all repeats; Google per-operation times include one `brotli` process spawn per repeat. Higher repeat counts keep the fixed process overhead from dominating per-operation numbers."
+      "- MoonBit per-operation times amortize one `moon run` process start across all repeats (higher repeat counts reduce that fixed startup share), whereas Google per-operation times include one `brotli` process spawn on every repeat (not amortized by repeat count)."
+      "- Because of that asymmetry, changes in `Google min ms` (e.g. from `brotli` CLI updates or OS process-spawn variance) can noticeably shift `Slowdown min` on short operations (<10 ms) even when `fbr` itself did not get faster. Always verify cross-run speedups against absolute `MoonBit min ms` and compressed byte counts."
       "- Use the same `just bench` entry point when comparing future changes."
       ""
     ]
