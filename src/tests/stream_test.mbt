@@ -215,3 +215,133 @@ test "UnbrotliStream rejects truncated input at finalization" {
     _ => fail("expected truncated final input to raise")
   }
 }
+
+///|
+test "UnbrotliStream enters failed state after error and rejects trailing zero bytes" {
+  let data = sample_data(64)
+  let compressed = @fbr.brotli_sync(data)
+  // After truncated finalization raises, subsequent pushes must still fail.
+  let failed_stream = @fbr.UnbrotliStream::new()
+  failed_stream.set_ondata((_chunk, _is_final) => ())
+  try failed_stream.push(test_slice(compressed, 0, 1), final_=true) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected truncated final input to raise")
+  }
+  try
+    failed_stream.push(
+      test_slice(compressed, 1, compressed.length()),
+      final_=true,
+    )
+  catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected stream in failed state to reject further pushes")
+  }
+  // Trailing 0x00 byte inside same chunk is rejected just like unbrotli_sync.
+  let trailing = @fbr.UnbrotliStream::new()
+  trailing.set_ondata((_chunk, _is_final) => ())
+  try trailing.push([0x06, 0x00], final_=true) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected trailing 0x00 byte to be rejected")
+  }
+  // Negative max_output_size is rejected even on empty output.
+  let neg_opts = @fbr.UnbrotliStream::new(opts={
+    ..@fbr.UnbrotliOptions::default(),
+    max_output_size: -1,
+  })
+  try neg_opts.push([0x06], final_=true) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected negative max_output_size to be rejected")
+  }
+  // Reentrant push inside ondata is rejected.
+  let reentrant = @fbr.UnbrotliStream::new()
+  let mut reentrant_failed = false
+  reentrant.set_ondata((_chunk, _is_final) => {
+    try reentrant.push([0x06]) catch {
+      _ => reentrant_failed = true
+    } noraise {
+      _ => ()
+    }
+  })
+  reentrant.push(compressed, final_=true)
+  assert_true(reentrant_failed)
+  // Stream with no ondata callback succeeds cleanly.
+  let silent = @fbr.UnbrotliStream::new()
+  silent.push(compressed, final_=true)
+}
+
+///|
+test "BrotliStream enforces max_input_size, copies chunks, and guards terminal states" {
+  // Multi-chunk roundtrip with caller buffer mutation after non-final push.
+  let stream = @fbr.BrotliStream::new()
+  let output : Array[FixedArray[Byte]] = []
+  let finals : Array[Bool] = []
+  stream.set_ondata((chunk, is_final) => {
+    output.push(chunk)
+    finals.push(is_final)
+  })
+  let chunk1 : FixedArray[Byte] = [b'h', b'e', b'l', b'l', b'o']
+  let chunk2 : FixedArray[Byte] = [b' ', b'w', b'o', b'r', b'l', b'd']
+  stream.push(chunk1)
+  // Mutate caller's chunk1 buffer before finalization.
+  chunk1[0] = b'X'
+  stream.push(chunk2, final_=true)
+  assert_eq(output.length(), 1)
+  assert_true(finals[0])
+  let decoded = @fbr.unbrotli_sync(output[0])
+  assert_true(
+    bytes_eq(decoded, [
+      b'h', b'e', b'l', b'l', b'o', b' ', b'w', b'o', b'r', b'l', b'd',
+    ]),
+  )
+  // Pushing non-empty data after finish must fail.
+  try stream.push([b'!']) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected push after finish to raise")
+  }
+  // Non-final push enforces max_input_size immediately and enters failed state.
+  let capped = @fbr.BrotliStream::new(opts={
+    ..@fbr.BrotliOptions::default(),
+    max_input_size: 4,
+  })
+  capped.push([b'a', b'b'])
+  try capped.push([b'c', b'd', b'e']) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected non-final push exceeding max_input_size to raise")
+  }
+  try capped.push(FixedArray::make(0, b'\x00'), final_=true) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected failed BrotliStream to reject subsequent pushes")
+  }
+  // Invalid options fail immediately on first push.
+  let bad_opts = @fbr.BrotliStream::new(opts={
+    ..@fbr.BrotliOptions::default(),
+    quality: 99,
+  })
+  try bad_opts.push([b'a']) catch {
+    _ => ()
+  } noraise {
+    _ => fail("expected invalid options to raise on first push")
+  }
+  // Reentrant push inside ondata is rejected.
+  let reentrant = @fbr.BrotliStream::new()
+  let mut reentrant_failed = false
+  reentrant.set_ondata((_chunk, _is_final) => {
+    try reentrant.push([b'z']) catch {
+      _ => reentrant_failed = true
+    } noraise {
+      _ => ()
+    }
+  })
+  reentrant.push([b'a', b'b', b'c'], final_=true)
+  assert_true(reentrant_failed)
+  // Stream with no ondata callback succeeds cleanly.
+  let silent = @fbr.BrotliStream::new()
+  silent.push([b'a', b'b', b'c'], final_=true)
+}

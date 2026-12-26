@@ -50,31 +50,47 @@ let h_tree_l_pool : Array[FixedArray[Int32]] = []
 let h_tree_r_pool : Array[FixedArray[Int32]] = []
 
 ///|
+/// Minimum scratch-array capacity for `h_tree`. Brotli's command alphabet has
+/// 704 symbols, which requires up to `2 * 704 = 1408` tree entries (leaves +
+/// sentinel + internal nodes).
+let h_tree_min_pool_size : Int32 = 1440
+
+///|
+fn h_tree_take_pool(
+  pool : Array[FixedArray[Int32]],
+  needed : Int32,
+  fill : Int32,
+) -> FixedArray[Int32] {
+  match pool.pop() {
+    Some(arr) =>
+      if arr.length() >= needed {
+        arr
+      } else {
+        FixedArray::make(needed, fill)
+      }
+    None => FixedArray::make(needed, fill)
+  }
+}
+
+///|
 /// Create code lengths from a frequency table
 /// d: frequency table, mb: max allowed bits
 /// Returns (t: code lengths, l: max bits used)
 fn h_tree(d : FixedArray[Int32], mb : Int32) -> (FixedArray[Byte], Int32) {
   let et : FixedArray[Byte] = FixedArray::make(0, b'\x00')
-  let s_arr = match h_tree_s_pool.pop() {
-    Some(arr) => arr
-    None => FixedArray::make(600, 0)
+  let needed = if d.length() * 2 + 2 > h_tree_min_pool_size {
+    d.length() * 2 + 2
+  } else {
+    h_tree_min_pool_size
   }
-  let f_arr = match h_tree_f_pool.pop() {
-    Some(arr) => arr
-    None => FixedArray::make(600, 0)
-  }
-  let l_arr = match h_tree_l_pool.pop() {
-    Some(arr) => arr
-    None => FixedArray::make(600, -1)
-  }
-  let r_arr = match h_tree_r_pool.pop() {
-    Some(arr) => arr
-    None => FixedArray::make(600, -1)
-  }
+  let s_arr = h_tree_take_pool(h_tree_s_pool, needed, 0)
+  let f_arr = h_tree_take_pool(h_tree_f_pool, needed, 0)
+  let l_arr = h_tree_take_pool(h_tree_l_pool, needed, -1)
+  let r_arr = h_tree_take_pool(h_tree_r_pool, needed, -1)
   let nodes : Array[Int32] = []
   let mut next_node_idx = 0
   for i in 0..<d.length() {
-    if d[i] != 0 {
+    if d[i] > 0 {
       s_arr[next_node_idx] = i
       f_arr[next_node_idx] = d[i]
       l_arr[next_node_idx] = -1
@@ -107,7 +123,7 @@ fn h_tree(d : FixedArray[Int32], mb : Int32) -> (FixedArray[Byte], Int32) {
     return (v, 1)
   }
   // Sort by frequency
-  nodes.sort_by(fn(a, b) { f_arr[a] - f_arr[b] })
+  nodes.sort_by(fn(a, b) { f_arr[a].compare(f_arr[b]) })
   // sentinel
   s_arr[next_node_idx] = -1
   f_arr[next_node_idx] = 1 << 30
@@ -172,9 +188,9 @@ fn h_tree(d : FixedArray[Int32], mb : Int32) -> (FixedArray[Byte], Int32) {
     // Sort by code length desc, then frequency asc
     t2.sort_by(fn(a, b) {
       if tr[s_arr[b]] != tr[s_arr[a]] {
-        tr[s_arr[b]] - tr[s_arr[a]]
+        tr[s_arr[b]].compare(tr[s_arr[a]])
       } else {
-        f_arr[a] - f_arr[b]
+        f_arr[a].compare(f_arr[b])
       }
     })
     while i < s {
@@ -188,7 +204,7 @@ fn h_tree(d : FixedArray[Int32], mb : Int32) -> (FixedArray[Byte], Int32) {
       }
     }
     dt = dt >> lft
-    while dt > 0 {
+    while dt > 0 && i < s {
       let i2v = s_arr[t2[i]]
       if tr[i2v] < mb {
         dt -= 1 << (mb - tr[i2v] - 1)

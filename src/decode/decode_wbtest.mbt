@@ -1035,8 +1035,8 @@ test "unbrotli_sync rejects invalid compressed back-reference distance" {
 test "unbrotli_sync decodes literal-only compressed meta-block" {
   let compressed = FixedArray::make(12, b'\x00')
   let pos = write_window10_final_metablock_header(compressed, 2)
-  ignore(write_trivial_compressed_header(compressed, pos, 16))
-  let decoded = unbrotli_sync(compressed)
+  let end_pos = write_trivial_compressed_header(compressed, pos, 16)
+  let decoded = unbrotli_sync(trim_buf(compressed, @common.shft(end_pos)))
   inspect(str_from_u8(decoded), content="AA")
 }
 
@@ -1044,8 +1044,8 @@ test "unbrotli_sync decodes literal-only compressed meta-block" {
 test "unbrotli_sync decodes compressed implicit-distance copy" {
   let compressed = FixedArray::make(12, b'\x00')
   let pos = write_window10_final_metablock_header(compressed, 6)
-  ignore(write_trivial_compressed_header(compressed, pos, 32))
-  let decoded = unbrotli_sync(compressed)
+  let end_pos = write_trivial_compressed_header(compressed, pos, 32)
+  let decoded = unbrotli_sync(trim_buf(compressed, @common.shft(end_pos)))
   inspect(str_from_u8(decoded), content="AAAAAA")
 }
 
@@ -1060,7 +1060,7 @@ test "unbrotli_sync decodes compressed explicit-distance copy" {
     distance_symbol=17,
   )
   wbits(compressed, pos, 1) // distance code 17, extra bit 1 => distance 4
-  let decoded = unbrotli_sync(compressed)
+  let decoded = unbrotli_sync(trim_buf(compressed, @common.shft(pos + 1)))
   inspect(str_from_u8(decoded), content="AAAAAA")
 }
 
@@ -1544,21 +1544,37 @@ test "dictionary copy rejects invalid distance and transform boundaries" {
 }
 
 ///|
-test "dictionary transforms reject over-omit cases" {
-  let output = BrotliOutputBuilder::new(UnbrotliOptions::default())
-  let mut omit_index = -1
+test "dictionary transforms clamp over-omit cases to empty word per RFC 7932" {
+  let mut omit_last_9 = -1
+  let mut omit_first_9 = -1
   for index in 0..<@common.brotli_transform_count() {
     let transform_type = @common.brotli_transform_triplets[index * 3 + 1]
     if transform_type == @common.brotli_transform_omit_last_9 {
-      omit_index = index
+      omit_last_9 = index
+    } else if transform_type == @common.brotli_transform_omit_first_9 {
+      omit_first_9 = index
     }
   }
-  assert_true(omit_index >= 0)
-  assert_fbr_error(
-    () => output.copy_transformed_dictionary_word(0, 4, omit_index),
-    BrotliInvalidTransform,
-    "expected over-omit transform",
+  assert_true(omit_last_9 >= 0)
+  assert_true(omit_first_9 >= 0)
+  let out1 = BrotliOutputBuilder::new(UnbrotliOptions::default())
+  out1.copy_transformed_dictionary_word(0, 4, omit_last_9)
+  let prefix_len1 = @common.brotli_transform_string_length(
+    @common.brotli_transform_triplets[omit_last_9 * 3],
   )
+  let suffix_len1 = @common.brotli_transform_string_length(
+    @common.brotli_transform_triplets[omit_last_9 * 3 + 2],
+  )
+  assert_eq(out1.len, prefix_len1 + suffix_len1)
+  let out2 = BrotliOutputBuilder::new(UnbrotliOptions::default())
+  out2.copy_transformed_dictionary_word(0, 4, omit_first_9)
+  let prefix_len2 = @common.brotli_transform_string_length(
+    @common.brotli_transform_triplets[omit_first_9 * 3],
+  )
+  let suffix_len2 = @common.brotli_transform_string_length(
+    @common.brotli_transform_triplets[omit_first_9 * 3 + 2],
+  )
+  assert_eq(out2.len, prefix_len2 + suffix_len2)
 }
 
 ///|
@@ -1717,4 +1733,147 @@ test "compressed body general path tracks context across literals" {
     BrotliDecoderState::new_with_window_bits(24),
   )
   inspect(str_from_u8(output.finish()), content="ABA")
+}
+
+///|
+test "unbrotli_sync decodes RFC 7932 over-omit dictionary transform stream" {
+  // Valid stream applying transform 63 (OmitLast9) to a 4-byte dictionary word
+  // (yielding empty word) followed by literal 'A'. Verified with Google brotli.
+  let compressed : FixedArray[Byte] = [
+    0x02, 0x00, 0x00, 0x00, 0x44, 0x50, 0x21, 0x20, 0x48, 0xac, 0x09, 0x78,
+  ]
+  let decoded = unbrotli_sync(compressed)
+  inspect(str_from_u8(decoded), content="A")
+}
+
+///|
+test "unbrotli_sync decodes complex code-length-code prefix at EOF" {
+  // Valid 13-byte stream where the final code-length-code entry sits in the
+  // last 3 bits before EOF (fewer than 4 bits left). Verified with Google brotli.
+  let compressed : FixedArray[Byte] = [
+    0x13, 0x00, 0x00, 0x00, 0x20, 0x82, 0x02, 0x01, 0x0e, 0x00, 0x00, 0x00, 0x00,
+  ]
+  let decoded = unbrotli_sync(compressed)
+  inspect(str_from_u8(decoded), content="A")
+}
+
+///|
+test "brotli_read_symbol decodes short sub-table code at EOF without false UnexpectedEOF" {
+  // 255 symbols of length 8 + symbols 255..=262 of lengths 9,10,11,12,13,14,15,15
+  // -> exact Kraft sum 1. Root entry 0xff points to a 7-bit sub-table, and
+  // symbol 255 has a 9-bit code (root 0xff + 1 sub bit 0).
+  let lengths = FixedArray::make(263, b'\x00')
+  for i in 0..<255 {
+    lengths[i] = b'\x08'
+  }
+  lengths[255] = b'\x09'
+  lengths[256] = b'\x0a'
+  lengths[257] = b'\x0b'
+  lengths[258] = b'\x0c'
+  lengths[259] = b'\x0d'
+  lengths[260] = b'\x0e'
+  lengths[261] = b'\x0f'
+  lengths[262] = b'\x0f'
+  let table = @common.brotli_build_huffman_table(lengths, 263, 8)
+  // 7 dummy zero bits + 8 ones (0xff) + 1 zero bit = 16 bits ([0x80, 0x7f]).
+  // After consuming 7 bits, only 9 bits remain: 8 root bits + 1 sub bit (< 7).
+  let reader = BrotliBitReader::new([0x80, 0x7f], 0, 2)
+  ignore(reader.take_bits(7))
+  let sym = brotli_read_symbol(reader, table, 8)
+  assert_eq(sym, 255)
+  assert_eq(reader.bits_avail, 0)
+  // Now test truncated root (< 8 bits left) landing on an all-sub-table tree:
+  // 512 symbols of length 9 -> every root entry is a sub-table pointer.
+  let all9 = FixedArray::make(512, b'\x09')
+  let table9 = @common.brotli_build_huffman_table(all9, 512, 8)
+  let trunc_reader = BrotliBitReader::new([0x00], 0, 1)
+  ignore(trunc_reader.take_bits(1))
+  assert_fbr_error(
+    () => ignore(brotli_read_symbol(trunc_reader, table9, 8)),
+    UnexpectedEOF,
+    "expected UnexpectedEOF on truncated root hitting sub-table",
+  )
+  assert_true(trunc_reader.bits_avail >= 0)
+}
+
+///|
+test "unbrotli_sync rejects trailing zero bytes per RFC 7932" {
+  // 0x06 is a valid empty Brotli stream; appending a trailing 0x00 byte is invalid.
+  assert_eq(unbrotli_sync([0x06]).length(), 0)
+  assert_brotli_error(() => unbrotli_sync([0x06, 0x00]), BrotliInvalidPadding)
+}
+
+///|
+test "unbrotli_sync skips truncated 16 MiB metadata block without allocation" {
+  // WBITS=16 (0), ISLAST=0 (0), MNIBBLES=3 (11), reserved=0 (0),
+  // MSKIPBYTES=3 (11), MSKIPLEN=0xffffff (24 bits) => 16 MiB metadata with 0 payload.
+  let crafted : FixedArray[Byte] = [0xec, 0xff, 0xff, 0x7f]
+  assert_brotli_error(() => unbrotli_sync(crafted), UnexpectedEOF)
+}
+
+///|
+test "compressed body rejects copy_length > remaining before output buffer ensure" {
+  // MLEN=3, command 32 has insert=2, copy=4. After 2 literals remaining=1,
+  // copy=4 must raise BrotliInvalidMetablock even when opts.out has exact length 3.
+  let compressed = FixedArray::make(12, b'\x00')
+  let pos = write_window10_final_metablock_header(compressed, 3)
+  let end_pos = write_trivial_compressed_header(compressed, pos, 32)
+  let stream = trim_buf(compressed, @common.shft(end_pos))
+  let tight_out = FixedArray::make(3, b'\x00')
+  assert_brotli_error(
+    () => {
+      unbrotli_sync(stream, opts={
+        out: Some(tight_out),
+        max_output_size: 3,
+        max_input_size: default_max_input_size,
+      })
+    },
+    BrotliInvalidMetablock,
+  )
+  // Dictionary transform copy exceeding max_output_len must also raise
+  // BrotliInvalidMetablock before output.ensure reports buffer-too-small.
+  let dict_out = BrotliOutputBuilder::new({
+    out: Some(FixedArray::make(2, b'\x00')),
+    max_output_size: 2,
+    max_input_size: default_max_input_size,
+  })
+  assert_fbr_error(
+    () => dict_out.copy_transformed_dictionary_word(0, 4, 0, max_output_len=2),
+    BrotliInvalidMetablock,
+    "expected dictionary copy > max_output_len to raise BrotliInvalidMetablock",
+  )
+}
+
+///|
+test "unbrotli_sync rejects negative max_input_size and max_output_size" {
+  assert_brotli_error(
+    () => {
+      unbrotli_sync([0x06], opts={
+        out: None,
+        max_output_size: -1,
+        max_input_size: default_max_input_size,
+      })
+    },
+    InvalidZipData,
+  )
+  assert_brotli_error(
+    () => {
+      unbrotli_sync([0x06], opts={
+        out: None,
+        max_output_size: -2147483648,
+        max_input_size: default_max_input_size,
+      })
+    },
+    InvalidZipData,
+  )
+  assert_brotli_error(
+    () => {
+      unbrotli_sync([0x06], opts={
+        out: None,
+        max_output_size: default_max_output_size,
+        max_input_size: -1,
+      })
+    },
+    InvalidZipData,
+  )
 }

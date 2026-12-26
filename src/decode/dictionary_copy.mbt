@@ -4,6 +4,7 @@ fn BrotliOutputBuilder::copy_from_dictionary_after_max_distance(
   distance : Int32,
   length : Int32,
   max_distance : Int32,
+  max_output_len? : Int32,
 ) -> Unit raise @common.FbrError {
   if length < @common.brotli_dictionary_min_word_length ||
     length > @common.brotli_dictionary_max_word_length {
@@ -43,5 +44,10 @@ fn BrotliOutputBuilder::copy_from_dictionary_after_max_distance(
       msg="Brotli dictionary address out of range",
     )
   }
-  self.copy_transformed_dictionary_word(offset, length, transform_index)
+  self.copy_transformed_dictionary_word(
+    offset,
+    length,
+    transform_index,
+    max_output_len?,
+  )
 }

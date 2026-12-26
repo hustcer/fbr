@@ -15,6 +15,8 @@ pub(all) struct UnbrotliStream {
   priv mut emitted_len : Int32
   priv mut header_read : Bool
   priv mut finished : Bool
+  priv mut failed : Bool
+  priv mut in_callback : Bool
 }
 
 ///|
@@ -38,6 +40,8 @@ pub fn UnbrotliStream::new(
     emitted_len: 0,
     header_read: false,
     finished: false,
+    failed: false,
+    in_callback: false,
   }
 }
 
@@ -51,12 +55,36 @@ pub fn UnbrotliStream::set_ondata(
 }
 
 ///|
+fn UnbrotliStream::release_buffers(self : UnbrotliStream) -> Unit {
+  self.input = FixedArray::make(0, b'\x00')
+  self.reader = None
+  self.state = None
+  self.output = BrotliOutputBuilder::new({
+    out: None,
+    max_output_size: 0,
+    max_input_size: 0,
+  })
+}
+
+///|
 /// Push one input chunk into the Brotli decompression stream.
 pub fn UnbrotliStream::push(
   self : UnbrotliStream,
   chunk : FixedArray[Byte],
   final_~ : Bool = false,
 ) -> Unit raise @common.FbrError {
+  if self.in_callback {
+    raise @common.fbr_err(
+      InvalidZipData,
+      msg="reentrant push into Brotli stream",
+    )
+  }
+  if self.failed {
+    raise @common.fbr_err(
+      InvalidZipData,
+      msg="Brotli stream is in failed state",
+    )
+  }
   if self.finished {
     if chunk.length() > 0 {
       raise @common.fbr_err(
@@ -66,6 +94,11 @@ pub fn UnbrotliStream::push(
     }
     return
   }
+  errdefer {
+    self.failed = true
+    self.release_buffers()
+  }
+  brotli_validate_unbrotli_options(self.opts)
   if chunk.length() > self.opts.max_input_size - self.input_seen {
     raise @common.fbr_err(InvalidZipData, msg="input exceeds max_input_size")
   }
@@ -151,14 +184,20 @@ fn UnbrotliStream::process_available(
         self.reader = Some(trial_reader)
         self.output = trial_output
         self.state = Some(trial_state)
-        self.emit_new_output(done)
-        self.compact_input()
+        let pending_chunk = self.take_new_output()
         if done {
           self.finished = true
-          if !produced {
-            self.emit_empty_final()
+          self.release_buffers()
+          match pending_chunk {
+            Some(chunk) => self.invoke_ondata(chunk, true)
+            None => if !produced { self.emit_empty_final() }
           }
           return
+        }
+        self.compact_input()
+        match pending_chunk {
+          Some(chunk) => self.invoke_ondata(chunk, false)
+          None => ()
         }
       }
     }
@@ -166,33 +205,45 @@ fn UnbrotliStream::process_available(
 }
 
 ///|
-fn UnbrotliStream::emit_new_output(
-  self : UnbrotliStream,
-  final_ : Bool,
-) -> Unit {
+fn UnbrotliStream::take_new_output(self : UnbrotliStream) -> FixedArray[Byte]? {
   let length = self.output.len - self.emitted_len
   if length <= 0 {
-    return
+    return None
   }
-  let chunk = FixedArray::make(length, b'\x00')
-  self.output.buf.blit_to(
-    chunk,
-    len=length,
-    src_offset=self.emitted_len,
-    dst_offset=0,
-  )
+  let start = self.emitted_len
   self.emitted_len = self.output.len
   match self.ondata {
-    Some(h) => @common.call_handler(h, chunk, final_)
+    Some(_) => {
+      let chunk = FixedArray::make(length, b'\x00')
+      self.output.buf.blit_to(chunk, len=length, src_offset=start, dst_offset=0)
+      Some(chunk)
+    }
+    None => None
+  }
+}
+
+///|
+fn UnbrotliStream::invoke_ondata(
+  self : UnbrotliStream,
+  chunk : FixedArray[Byte],
+  final_ : Bool,
+) -> Unit {
+  match self.ondata {
+    Some(h) => {
+      self.in_callback = true
+      defer {
+        self.in_callback = false
+      }
+      @common.call_handler(h, chunk, final_)
+    }
     None => ()
   }
 }
 
 ///|
 fn UnbrotliStream::emit_empty_final(self : UnbrotliStream) -> Unit {
-  match self.ondata {
-    Some(h) => @common.call_handler(h, FixedArray::make(0, b'\x00'), true)
-    None => ()
+  if self.ondata is Some(_) {
+    self.invoke_ondata(FixedArray::make(0, b'\x00'), true)
   }
 }
 

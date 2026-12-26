@@ -151,7 +151,7 @@ fn BrotliOutputBuilder::ensure(
       msg="negative Brotli output length",
     )
   }
-  if self.len > self.max_output_size - additional {
+  if self.max_output_size < 0 || additional > self.max_output_size - self.len {
     raise @common.fbr_err(InvalidZipData, msg="output exceeds max_output_size")
   }
   let needed = self.len + additional
@@ -343,12 +343,7 @@ fn brotli_skip_metadata(
   reader : BrotliBitReader,
   length : Int32,
 ) -> Unit raise @common.FbrError {
-  if length == 0 {
-    reader.align_to_byte()
-    return
-  }
-  let scratch = FixedArray::make(length, b'\x00')
-  reader.take_bytes(scratch, 0, length)
+  reader.skip_bytes(length)
 }
 
 ///|
@@ -422,6 +417,24 @@ fn brotli_decode_scaffold(
 }
 
 ///|
+fn brotli_validate_unbrotli_options(
+  opts : UnbrotliOptions,
+) -> Unit raise @common.FbrError {
+  if opts.max_input_size < 0 {
+    raise @common.fbr_err(
+      InvalidZipData,
+      msg="Brotli max_input_size must be >= 0",
+    )
+  }
+  if opts.max_output_size < 0 {
+    raise @common.fbr_err(
+      InvalidZipData,
+      msg="Brotli max_output_size must be >= 0",
+    )
+  }
+}
+
+///|
 /// Decompress a Brotli stream.
 ///
 /// This public entry point enforces fzip's input and output caps and returns a
@@ -432,6 +445,7 @@ pub fn unbrotli_sync(
   data : FixedArray[Byte],
   opts~ : UnbrotliOptions = UnbrotliOptions::default(),
 ) -> FixedArray[Byte] raise @common.FbrError {
+  brotli_validate_unbrotli_options(opts)
   if data.length() > opts.max_input_size {
     raise @common.fbr_err(InvalidZipData, msg="input exceeds max_input_size")
   }

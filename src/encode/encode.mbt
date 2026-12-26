@@ -1,7 +1,7 @@
 ///|
 priv struct BrotliBitWriter {
-  buf : FixedArray[Byte]
-  mut bit_pos : Int32
+  mut buf : FixedArray[Byte]
+  mut bit_pos : Int64
 }
 
 ///|
@@ -63,7 +63,41 @@ priv struct BrotliCompressedChunk {
 
 ///|
 fn BrotliBitWriter::new(capacity : Int32) -> BrotliBitWriter {
-  { buf: FixedArray::make(capacity, b'\x00'), bit_pos: 0, }
+  let cap = if capacity < 0 { 0 } else { capacity }
+  { buf: FixedArray::make(cap, b'\x00'), bit_pos: 0L, }
+}
+
+///|
+fn BrotliBitWriter::byte_len(self : BrotliBitWriter) -> Int32 {
+  ((self.bit_pos + 7L) >> 3).to_int()
+}
+
+///|
+fn BrotliBitWriter::ensure_bytes(
+  self : BrotliBitWriter,
+  required : Int32,
+) -> Unit {
+  if required <= self.buf.length() {
+    return
+  }
+  let max_cap = @common.max_int_val()
+  let mut cap = self.buf.length()
+  if cap < 64 {
+    cap = 64
+  }
+  while cap < required {
+    if cap > max_cap / 2 {
+      cap = required
+      break
+    }
+    cap *= 2
+  }
+  let grown = FixedArray::make(cap, b'\x00')
+  let used = self.byte_len()
+  if used > 0 {
+    self.buf.blit_to(grown, len=used, src_offset=0, dst_offset=0)
+  }
+  self.buf = grown
 }
 
 ///|
@@ -72,29 +106,36 @@ fn BrotliBitWriter::write_bits(
   count : Int32,
   value : Int32,
 ) -> Unit {
+  if count <= 0 {
+    return
+  }
   let bit_pos = self.bit_pos
-  let bit_index = bit_pos & 7
+  let end_byte = ((bit_pos + count.to_int64() + 7L) >> 3).to_int()
+  if end_byte > self.buf.length() {
+    self.ensure_bytes(end_byte)
+  }
+  let bit_index = (bit_pos & 7L).to_int()
   let space_in_byte = 8 - bit_index
   // Fast path: fits in the current byte.
   if count <= space_in_byte {
-    let byte_index = bit_pos >> 3
+    let byte_index = (bit_pos >> 3).to_int()
     self.buf[byte_index] = (self.buf[byte_index].to_int() |
     ((value & ((1 << count) - 1)) << bit_index)).to_byte()
-    self.bit_pos = bit_pos + count
+    self.bit_pos = bit_pos + count.to_int64()
     return
   }
   // Slow path: bits span multiple bytes.
   let mut remaining = count
   let mut value = value
   while remaining > 0 {
-    let byte_index = self.bit_pos / 8
-    let bit_index = self.bit_pos & 7
+    let byte_index = (self.bit_pos >> 3).to_int()
+    let bit_index = (self.bit_pos & 7L).to_int()
     let space = 8 - bit_index
     let take = if remaining < space { remaining } else { space }
     let mask = (1 << take) - 1
     let part = value & mask
     self.buf[byte_index] = (self.buf[byte_index].to_int() | (part << bit_index)).to_byte()
-    self.bit_pos += take
+    self.bit_pos += take.to_int64()
     value = value >> take
     remaining -= take
   }
@@ -102,9 +143,9 @@ fn BrotliBitWriter::write_bits(
 
 ///|
 fn BrotliBitWriter::align_to_byte(self : BrotliBitWriter) -> Unit {
-  let extra = self.bit_pos & 7
-  if extra != 0 {
-    self.bit_pos += 8 - extra
+  let extra = self.bit_pos & 7L
+  if extra != 0L {
+    self.bit_pos += 8L - extra
   }
 }
 
@@ -116,34 +157,49 @@ fn BrotliBitWriter::write_bytes(
   length : Int32,
 ) -> Unit {
   self.align_to_byte()
-  let byte_offset = self.bit_pos / 8
+  if length <= 0 {
+    return
+  }
+  let byte_offset = (self.bit_pos >> 3).to_int()
+  let end_byte64 = (self.bit_pos >> 3) + length.to_int64()
+  if end_byte64 > self.buf.length().to_int64() {
+    self.ensure_bytes(end_byte64.to_int())
+  }
   data.blit_to(self.buf, len=length, src_offset=offset, dst_offset=byte_offset)
-  self.bit_pos += length * 8
+  self.bit_pos += length.to_int64() << 3
 }
 
 ///|
 fn BrotliBitWriter::write_from_bits(
   self : BrotliBitWriter,
   data : FixedArray[Byte],
-  bit_count : Int32,
+  bit_count : Int64,
 ) -> Unit {
-  let mut pos = 0
+  if bit_count <= 0L {
+    return
+  }
+  let end_byte = ((self.bit_pos + bit_count + 7L) >> 3).to_int()
+  if end_byte > self.buf.length() {
+    self.ensure_bytes(end_byte)
+  }
+  let mut pos = 0L
   // Fast path: when the destination is byte-aligned, blit whole bytes
   // directly into the output buffer; only the trailing < 8 bits fall
   // back to per-bit writes.
-  if (self.bit_pos & 7) == 0 && bit_count >= 8 {
-    let full_bytes = bit_count >> 3
-    let byte_offset = self.bit_pos >> 3
+  if (self.bit_pos & 7L) == 0L && bit_count >= 8L {
+    let full_bytes = (bit_count >> 3).to_int()
+    let byte_offset = (self.bit_pos >> 3).to_int()
     data.blit_to(self.buf, len=full_bytes, src_offset=0, dst_offset=byte_offset)
-    self.bit_pos += full_bytes * 8
-    pos = full_bytes * 8
+    let copied_bits = full_bytes.to_int64() << 3
+    self.bit_pos += copied_bits
+    pos = copied_bits
   }
   // Push remaining whole bytes at unaligned destinations through the
   // bit-spanning write_bits slow path eight bits at a time to skip the
   // per-bit dispatch.
-  while pos + 8 <= bit_count {
-    let bit_offset = pos & 7
-    let byte_index = pos >> 3
+  while pos + 8L <= bit_count {
+    let bit_offset = (pos & 7L).to_int()
+    let byte_index = (pos >> 3).to_int()
     let low = data[byte_index].to_int() >> bit_offset
     let high = if bit_offset != 0 {
       data[byte_index + 1].to_int() << (8 - bit_offset)
@@ -151,18 +207,18 @@ fn BrotliBitWriter::write_from_bits(
       0
     }
     self.write_bits(8, (low | high) & 0xff)
-    pos += 8
+    pos += 8L
   }
   while pos < bit_count {
-    let bit = (data[pos / 8].to_int() >> (pos & 7)) & 1
+    let bit = (data[(pos >> 3).to_int()].to_int() >> (pos & 7L).to_int()) & 1
     self.write_bits(1, bit)
-    pos += 1
+    pos += 1L
   }
 }
 
 ///|
 fn BrotliBitWriter::finish(self : BrotliBitWriter) -> FixedArray[Byte] {
-  @common.trim_buf(self.buf, @common.shft(self.bit_pos))
+  @common.trim_buf(self.buf, self.byte_len())
 }
 
 ///|
@@ -251,14 +307,30 @@ fn brotli_write_final_empty_metablock(writer : BrotliBitWriter) -> Unit {
 }
 
 ///|
-fn brotli_encoded_capacity(input_len : Int32) -> Int32 {
-  let blocks = if input_len == 0 {
-    0
+fn brotli_clamped_capacity(
+  input_len : Int32,
+  block_size : Int32,
+  per_block_overhead : Int32,
+) -> Int32 {
+  let input_len64 = input_len.to_int64()
+  let block_size64 = block_size.to_int64()
+  let blocks = if input_len64 <= 0L {
+    0L
   } else {
-    (input_len + @common.brotli_max_metablock_bytes - 1) /
-    @common.brotli_max_metablock_bytes
+    (input_len64 + block_size64 - 1L) / block_size64
   }
-  input_len + 8 + blocks * 8
+  let cap64 = input_len64 + 8L + blocks * per_block_overhead.to_int64()
+  let max_cap64 = @common.max_int_val().to_int64()
+  if cap64 > max_cap64 {
+    @common.max_int_val()
+  } else {
+    cap64.to_int()
+  }
+}
+
+///|
+fn brotli_encoded_capacity(input_len : Int32) -> Int32 {
+  brotli_clamped_capacity(input_len, @common.brotli_max_metablock_bytes, 8)
 }
 
 ///|
@@ -352,13 +424,40 @@ fn brotli_make_huffman_spec(
     }
   }
   let padded_count = brotli_next_power_of_two(count)
-  if padded_count > alphabet_size_limit {
+  let bits = @common.brotli_log2_floor_plus_one(padded_count) - 1
+  if bits > @common.brotli_huffman_max_code_length {
     raise @common.fbr_err(
       BrotliInvalidHuffman,
       msg="encoder alphabet too large",
     )
   }
-  let bits = @common.brotli_log2_floor_plus_one(padded_count) - 1
+  if padded_count > alphabet_size_limit {
+    // Non-power-of-two alphabets (such as Brotli's 704-symbol command
+    // alphabet with 513..=704 active symbols) cannot be padded to 2^bits.
+    // Assign (bits - 1) to the first `2^bits - count` symbols and `bits` to
+    // the remainder for an exact Kraft sum of 1 without dummy symbols.
+    let shorter_count = padded_count - count
+    let shorter_bits = (bits - 1).to_byte()
+    let longer_bits = bits.to_byte()
+    let out_symbols = FixedArray::make(count, 0)
+    for i in 0..<count {
+      let sym = symbols[i]
+      out_symbols[i] = sym
+      code_lengths[sym] = if i < shorter_count {
+        shorter_bits
+      } else {
+        longer_bits
+      }
+    }
+    return {
+      symbols: out_symbols,
+      count,
+      code_lengths,
+      alphabet_size_max,
+      alphabet_size_limit,
+      simple: false,
+    }
+  }
   for i in 0..<count {
     code_lengths[symbols[i]] = bits.to_byte()
   }
@@ -6543,8 +6642,9 @@ fn brotli_encode_chunked_standard(
   opts : BrotliOptions,
 ) -> FixedArray[Byte] raise @common.FbrError {
   let chunk_size = brotli_standard_chunk_size_for_quality(opts.quality)
-  let chunk_count = (data.length() + chunk_size - 1) / chunk_size
-  let writer = BrotliBitWriter::new(data.length() + 8 + chunk_count * 16)
+  let writer = BrotliBitWriter::new(
+    brotli_clamped_capacity(data.length(), chunk_size, 16),
+  )
   brotli_encode_window_bits(writer, opts.window_bits)
   let hash_config = brotli_hash_config_for_quality(
     opts.quality,
@@ -6582,7 +6682,7 @@ fn brotli_encode_chunked_standard(
         initial_previous_byte_2,
       ) {
       Some(compressed) =>
-        if @common.shft(compressed.writer.bit_pos) + 1 < length + 16 {
+        if compressed.writer.byte_len() + 1 < length + 16 {
           writer.write_from_bits(
             compressed.writer.buf,
             compressed.writer.bit_pos,
@@ -6920,7 +7020,7 @@ fn brotli_encode_standard(
     match best {
       Some(compressed) => {
         let uncompressed = brotli_encode_uncompressed(data, opts)
-        let compressed_size = @common.shft(compressed.bit_pos) + 1
+        let compressed_size = compressed.byte_len() + 1
         if compressed_size < uncompressed.length() {
           let writer = BrotliBitWriter::new(
             8 + compressed_size + data.length() / 8,
@@ -6951,6 +7051,26 @@ fn brotli_validate_options(opts : BrotliOptions) -> Unit raise @common.FbrError 
 }
 
 ///|
+let brotli_hq_max_input_size : Int32 = 256 * 1024 * 1024
+
+///|
+fn brotli_validate_input_size(
+  opts : BrotliOptions,
+  input_seen : Int32,
+  additional : Int32,
+) -> Unit raise @common.FbrError {
+  if additional > opts.max_input_size - input_seen {
+    raise @common.fbr_err(InvalidZipData, msg="input exceeds max_input_size")
+  }
+  if opts.quality >= 10 && additional > brotli_hq_max_input_size - input_seen {
+    raise @common.fbr_err(
+      InvalidZipData,
+      msg="Brotli q10/q11 input exceeds 256 MiB safety cap",
+    )
+  }
+}
+
+///|
 /// Compress bytes into a Brotli stream.
 ///
 /// The current encoder backend supports Brotli quality levels 0 through 11.
@@ -6959,15 +7079,7 @@ pub fn brotli_sync(
   opts~ : BrotliOptions = BrotliOptions::default(),
 ) -> FixedArray[Byte] raise @common.FbrError {
   brotli_validate_options(opts)
-  if data.length() > opts.max_input_size {
-    raise @common.fbr_err(InvalidZipData, msg="input exceeds max_input_size")
-  }
-  if opts.quality >= 10 && data.length() > 256 * 1024 * 1024 {
-    raise @common.fbr_err(
-      InvalidZipData,
-      msg="Brotli q10/q11 input exceeds 256 MiB safety cap",
-    )
-  }
+  brotli_validate_input_size(opts, 0, data.length())
   match opts.quality {
     0..<=11 => brotli_encode_standard(data, opts)
     _ =>

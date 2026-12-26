@@ -48,10 +48,24 @@ fn brotli_read_code_length_code_lengths(
   let mut num_codes = 0
   let mut space = 32
   for i in skip..<@common.brotli_num_code_length_codes {
-    let ix = reader.peek_bits(4).reinterpret_as_int()
+    reader.refill_available(4)
+    if reader.bits_avail == 0 {
+      raise @common.fbr_err(
+        UnexpectedEOF,
+        msg="brotli input ended while reading code-length code",
+      )
+    }
+    let ix = (reader.bit_buf.to_uint() & 0xfU).reinterpret_as_int()
     let prefix_len = @common.brotli_code_length_prefix_length[ix]
     let value = @common.brotli_code_length_prefix_value[ix]
-    reader.drop_bits(prefix_len)
+    if prefix_len > reader.bits_avail {
+      raise @common.fbr_err(
+        UnexpectedEOF,
+        msg="brotli input ended while reading code-length code",
+      )
+    }
+    reader.bit_buf = reader.bit_buf >> prefix_len
+    reader.bits_avail -= prefix_len
     let code_len_idx = @common.brotli_code_length_code_order[i]
     lengths[code_len_idx] = value.to_byte()
     if value != 0 {
@@ -222,20 +236,16 @@ fn brotli_read_symbol(
     // Single-symbol table: length 0, value in the high bits.
     return entry0 >> 16
   }
-  // Inlined fast path: refill until we have root_bits, or tolerate
-  // running short at end of stream when an existing prefix can still
-  // resolve a short Huffman code in the root table.
+  // Inlined fast path: refill up to root_bits, tolerating running short at
+  // end of stream when an existing prefix can still resolve a short Huffman
+  // code in the root table.
   if reader.bits_avail < root_bits {
-    if reader.byte_pos >= reader.byte_end {
-      if reader.bits_avail == 0 {
-        raise @common.fbr_err(
-          UnexpectedEOF,
-          msg="brotli input ended during Huffman code",
-        )
-      }
-      // Tail decode: leave bit_buf as-is, lookup may still pick a short code
-    } else {
-      reader.refill_to(root_bits)
+    reader.refill_available(root_bits)
+    if reader.bits_avail == 0 {
+      raise @common.fbr_err(
+        UnexpectedEOF,
+        msg="brotli input ended during Huffman code",
+      )
     }
   }
   let mask_root = brotli_low_mask_lut[root_bits]
@@ -264,12 +274,25 @@ fn brotli_read_symbol(
     reader.bits_avail -= entry_bits
     return entry >> 16
   }
-  // Sub-table path: drop root_bits, refill for the extra bits, lookup.
+  // Sub-table path: verify root_bits are present, drop them, refill
+  // tolerantly for the extra bits, then validate the resolved sub-code width.
+  if reader.bits_avail < root_bits {
+    raise @common.fbr_err(
+      UnexpectedEOF,
+      msg="brotli input ended during Huffman code",
+    )
+  }
   reader.bit_buf = reader.bit_buf >> root_bits
   reader.bits_avail -= root_bits
   let extra_bits = entry_bits - root_bits
   if reader.bits_avail < extra_bits {
-    reader.refill_to(extra_bits)
+    reader.refill_available(extra_bits)
+    if reader.bits_avail == 0 {
+      raise @common.fbr_err(
+        UnexpectedEOF,
+        msg="brotli input ended during Huffman sub-table code",
+      )
+    }
   }
   let mask_extra = brotli_low_mask_lut[extra_bits]
   let sub_index = (reader.bit_buf.to_uint() & mask_extra).reinterpret_as_int()
@@ -279,6 +302,12 @@ fn brotli_read_symbol(
     raise @common.fbr_err(
       BrotliInvalidHuffman,
       msg="uninitialized Brotli Huffman sub-table entry",
+    )
+  }
+  if sub_bits > reader.bits_avail {
+    raise @common.fbr_err(
+      UnexpectedEOF,
+      msg="brotli input ended during Huffman sub-table code",
     )
   }
   reader.bit_buf = reader.bit_buf >> sub_bits

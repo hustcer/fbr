@@ -58,3 +58,51 @@ test "q3 and q4 short matches do not discard a compressible block at the command
     }
   }
 }
+
+///|
+test "encoder handles blocks with >= 301 distinct command symbols end to end" {
+  // Vary insert_length (0..24) x copy_length (4..24) across one block so the
+  // command Huffman tree receives well over 300 distinct command symbols.
+  let buf : Array[Byte] = []
+  let mut seed : UInt32 = 17
+  let next_byte = fn() {
+    seed = seed * 1664525U + 1013904223U
+    (seed >> 24).reinterpret_as_int().to_byte()
+  }
+  // Emit a base pattern bank we can copy arbitrary lengths (4..=48) from.
+  let bank_len = 128
+  for i in 0..<bank_len {
+    buf.push(((i * 37 + 13) & 0xff).to_byte())
+  }
+  let insert_lens : Array[Int32] = [
+    0, 1, 2, 3, 4, 5, 6, 7, 9, 12, 16, 20, 26, 36, 52, 76, 110, 160,
+  ]
+  let copy_lens : Array[Int32] = [
+    4, 5, 6, 7, 8, 9, 10, 12, 15, 19, 24, 31, 40, 52, 70, 96, 120,
+  ]
+  for il in insert_lens {
+    for cl in copy_lens {
+      for _ in 0..<il {
+        buf.push(next_byte())
+      }
+      for j in 0..<cl {
+        buf.push(buf[j])
+      }
+    }
+  }
+  let data = FixedArray::make(buf.length(), b'\x00')
+  for i in 0..<buf.length() {
+    data[i] = buf[i]
+  }
+  for quality in [2, 4, 9] {
+    let compressed = @fbr.brotli_sync(data, opts={
+      ..@fbr.BrotliOptions::default(),
+      quality,
+    })
+    let decoded = @fbr.unbrotli_sync(compressed)
+    assert_eq(decoded.length(), data.length())
+    for i in 0..<data.length() {
+      assert_eq(decoded[i], data[i])
+    }
+  }
+}

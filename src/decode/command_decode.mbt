@@ -210,6 +210,12 @@ fn brotli_decode_compressed_metablock_body(
     let output_before_copy = output.len
     let max_distance = state.max_distance(output.len)
     if distance <= max_distance {
+      if command.copy_length > remaining {
+        raise @common.fbr_err(
+          BrotliInvalidMetablock,
+          msg="Brotli copy length exceeds meta-block",
+        )
+      }
       output.copy_from_distance(distance, command.copy_length)
       state.distance_ring.record(distance)
     } else {
@@ -218,6 +224,7 @@ fn brotli_decode_compressed_metablock_body(
         distance,
         command.copy_length,
         max_distance,
+        max_output_len=remaining,
       )
     }
     let copied = output.len - output_before_copy

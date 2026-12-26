@@ -360,3 +360,42 @@ test "brotli distance helpers reject invalid inputs" {
     "expected short-code offset error",
   )
 }
+
+///|
+test "brotli_log2_floor_plus_one handles zero and negative inputs safely" {
+  assert_eq(brotli_log2_floor_plus_one(0), 0)
+  assert_eq(brotli_log2_floor_plus_one(-1), 0)
+  assert_eq(brotli_log2_floor_plus_one(-2147483648), 0)
+  assert_eq(brotli_log2_floor_plus_one(1), 1)
+  assert_eq(brotli_log2_floor_plus_one(255), 8)
+  assert_eq(brotli_log2_floor_plus_one(703), 10)
+}
+
+///|
+test "brotli_build_simple_huffman_table validates root_bits and symbol counts" {
+  assert_fbr_error(
+    () => brotli_build_simple_huffman_table([0], 0, 0),
+    BrotliInvalidHuffman,
+    "expected root_bits < 1 error",
+  )
+  assert_fbr_error(
+    () => brotli_build_simple_huffman_table([0], 0, 16),
+    BrotliInvalidHuffman,
+    "expected root_bits > 15 error",
+  )
+  assert_fbr_error(
+    () => brotli_build_simple_huffman_table([0, 1, 2], 2, 1),
+    BrotliInvalidHuffman,
+    "expected root_bits < 2 for 3-symbol simple tree",
+  )
+  assert_fbr_error(
+    () => brotli_build_simple_huffman_table([0, 1, 2, 3], 4, 2),
+    BrotliInvalidHuffman,
+    "expected root_bits < 3 for tree_select=1 4-symbol simple tree",
+  )
+  assert_fbr_error(
+    () => brotli_build_simple_huffman_table([0, 1], 3, 8),
+    BrotliInvalidHuffman,
+    "expected short symbols array error",
+  )
+}

@@ -54,18 +54,14 @@ fn BrotliBitReader::with_buffer(
 }
 
 ///|
-fn BrotliBitReader::refill_to(
-  self : BrotliBitReader,
-  n : Int32,
-) -> Unit raise @common.FbrError {
+/// Refill the 64-bit accumulator up to `n` bits (`n <= 24`) without raising on
+/// EOF. Whenever a refill is needed (`bits_avail < n <= 24`), `bits_avail <= 23`
+/// so a single 4-byte load always fits (`23 + 32 = 55 < 64`).
+fn BrotliBitReader::refill_available(self : BrotliBitReader, n : Int32) -> Unit {
   if self.bits_avail >= n {
     return
   }
-  // Fast path: every caller requests at most 24 bits, so on entry
-  // `bits_avail <= 23` and the 64-bit accumulator always has room for a
-  // whole 32-bit load. One 4-byte load refills enough bits for several
-  // Huffman symbols.
-  if self.byte_pos + 3 < self.byte_end {
+  if self.byte_end - self.byte_pos >= 4 {
     let p = self.byte_pos
     let buf = self.buf
     let word = buf[p].to_uint() |
@@ -77,17 +73,25 @@ fn BrotliBitReader::refill_to(
     self.bits_avail += 32
     return
   }
-  while self.bits_avail < n {
-    if self.byte_pos >= self.byte_end {
-      raise @common.fbr_err(
-        UnexpectedEOF,
-        msg="brotli input ended while reading bits need=\{n} available=\{self.bits_avail}",
-      )
-    }
+  while self.bits_avail < n && self.byte_pos < self.byte_end {
     self.bit_buf = self.bit_buf |
       (self.buf[self.byte_pos].to_uint().to_uint64() << self.bits_avail)
     self.byte_pos += 1
     self.bits_avail += 8
+  }
+}
+
+///|
+fn BrotliBitReader::refill_to(
+  self : BrotliBitReader,
+  n : Int32,
+) -> Unit raise @common.FbrError {
+  self.refill_available(n)
+  if self.bits_avail < n {
+    raise @common.fbr_err(
+      UnexpectedEOF,
+      msg="brotli input ended while reading bits need=\{n} available=\{self.bits_avail}",
+    )
   }
 }
 
@@ -201,21 +205,49 @@ fn BrotliBitReader::take_bytes(
 }
 
 ///|
+fn BrotliBitReader::skip_bytes(
+  self : BrotliBitReader,
+  length : Int32,
+) -> Unit raise @common.FbrError {
+  self.align_to_byte()
+  if length < 0 {
+    raise @common.fbr_err(
+      BrotliInvalidMetablock,
+      msg="negative Brotli skip length",
+    )
+  }
+  if length == 0 {
+    return
+  }
+  let buffered_bytes = self.bits_avail >> 3
+  let remaining_input = self.byte_end - self.byte_pos
+  if length > buffered_bytes && length - buffered_bytes > remaining_input {
+    raise @common.fbr_err(
+      UnexpectedEOF,
+      msg="brotli input ended while skipping bytes",
+    )
+  }
+  if length <= buffered_bytes {
+    let drop = length * 8
+    self.bit_buf = self.bit_buf >> drop
+    self.bits_avail -= drop
+  } else {
+    let skip_from_buf = length - buffered_bytes
+    self.bit_buf = 0UL
+    self.bits_avail = 0
+    self.byte_pos += skip_from_buf
+  }
+}
+
+///|
 fn BrotliBitReader::expect_final_padding_zero(
   self : BrotliBitReader,
 ) -> Unit raise @common.FbrError {
-  if self.bits_avail > 0 {
-    // bits_avail never exceeds 55 (a 32-bit refill only happens when
-    // bits_avail <= 23), so the shift below is always in range.
-    let mask = (1UL << self.bits_avail) - 1UL
-    if (self.bit_buf & mask) != 0UL {
-      raise @common.fbr_err(BrotliInvalidPadding)
-    }
-  }
-  while self.byte_pos < self.byte_end {
-    if self.buf[self.byte_pos] != b'\x00' {
-      raise @common.fbr_err(BrotliInvalidPadding)
-    }
-    self.byte_pos += 1
+  self.align_to_byte()
+  if self.bits_avail != 0 || self.byte_pos < self.byte_end {
+    raise @common.fbr_err(
+      BrotliInvalidPadding,
+      msg="unexpected trailing bytes after Brotli stream",
+    )
   }
 }

@@ -34,10 +34,13 @@ pub fn brotli_reverse_bits(code : Int32, len : Int32) -> Int32 {
 
 ///|
 pub fn brotli_log2_floor_plus_one(x : Int32) -> Int32 {
-  let mut x = x
+  if x <= 0 {
+    return 0
+  }
+  let mut u = x.reinterpret_as_uint()
   let mut result = 0
-  while x != 0 {
-    x = x >> 1
+  while u != 0U {
+    u = u >> 1
     result += 1
   }
   result
@@ -193,6 +196,20 @@ pub fn brotli_build_simple_huffman_table(
   num_symbols_code : Int32,
   root_bits : Int32,
 ) -> FixedArray[Int32] raise FbrError {
+  if root_bits < 1 || root_bits > brotli_huffman_max_code_length {
+    raise fbr_err(BrotliInvalidHuffman, msg="invalid simple Huffman root bits")
+  }
+  let (min_symbols, min_root_bits) = match num_symbols_code {
+    0 => (1, 1)
+    1 => (2, 1)
+    2 => (3, 2)
+    3 => (4, 2)
+    4 => (4, 3)
+    _ => raise fbr_err(BrotliInvalidHuffman, msg="invalid simple Huffman size")
+  }
+  if symbols.length() < min_symbols || root_bits < min_root_bits {
+    raise fbr_err(BrotliInvalidHuffman, msg="invalid simple Huffman parameters")
+  }
   let table_size = 1 << root_bits
   let table = FixedArray::make(table_size, brotli_huffman_code_empty)
   let base_size = match num_symbols_code {

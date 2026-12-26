@@ -2551,3 +2551,118 @@ test "estimated candidate pickers handle option cases, winner selection, and tie
     None => fail("expected tie to keep first candidate")
   }
 }
+
+///|
+test "h_tree handles 350, 513, and 704 active Brotli command symbols without overflow" {
+  for active in [350, 513, 704] {
+    let freqs = FixedArray::make(@common.brotli_num_command_symbols, 0)
+    for i in 0..<active {
+      freqs[i] = i % 17 + 1
+    }
+    let (lengths, max_bits) = h_tree(
+      freqs, @common.brotli_huffman_max_code_length,
+    )
+    assert_eq(lengths.length(), active)
+    assert_true(
+      max_bits > 0 && max_bits <= @common.brotli_huffman_max_code_length,
+    )
+    // Verify Kraft sum == 1 and decoder table builds cleanly.
+    let table = @common.brotli_build_huffman_table(lengths, active, 8)
+    assert_true(table.length() >= 256)
+  }
+}
+
+///|
+test "brotli_make_huffman_spec supports 513..=704 unique command symbols" {
+  for count in [513, 600, 704] {
+    let symbols = FixedArray::make(count, 0)
+    for i in 0..<count {
+      symbols[i] = i
+    }
+    let spec = brotli_make_huffman_spec(
+      symbols, count, @common.brotli_num_command_symbols, @common.brotli_num_command_symbols,
+    )
+    assert_eq(spec.count, count)
+    assert_false(spec.simple)
+    // Verify the generated lengths form an exact Kraft-sum-1 canonical tree.
+    let table = @common.brotli_build_huffman_table(
+      spec.code_lengths,
+      @common.brotli_num_command_symbols,
+      8,
+    )
+    assert_true(table.length() >= 256)
+  }
+}
+
+///|
+test "BrotliBitWriter grows dynamically and handles zero-bit and Int64 positions" {
+  let writer = BrotliBitWriter::new(0)
+  writer.write_bits(0, 0)
+  assert_eq(writer.bit_pos, 0L)
+  writer.write_bits(5, 0x15)
+  writer.write_bits(11, 0x3aa)
+  writer.write_bytes([b'A', b'B', b'C', b'D'], 0, 4)
+  let out = writer.finish()
+  assert_eq(out.length(), 6)
+  assert_eq(out[0], b'\x55')
+  assert_eq(out[1], b'\x75')
+  assert_eq(out[2], b'A')
+  assert_eq(out[5], b'D')
+  // Zero-width write at exact buffer boundary must not panic.
+  let exact = BrotliBitWriter::new(1)
+  exact.write_bits(8, 0xab)
+  exact.write_bits(0, 0)
+  assert_eq(exact.finish()[0], b'\xab')
+  // write_from_bits grows target buffer as needed.
+  let dst = BrotliBitWriter::new(0)
+  dst.write_from_bits(out, 48L)
+  assert_eq(dst.finish().length(), 6)
+  // Large capacity helper does not overflow Int32 near 1 GiB.
+  assert_true(brotli_encoded_capacity(1073741824) > 1073741824)
+}
+
+///|
+test "q10/q11 4-byte hash reaches full 131072 table range on ASCII input" {
+  let config4 = brotli_four_byte_hash_config(
+    brotli_high_quality_hash_config_for_quality(10),
+  )
+  assert_eq(config4.table_size, 131072)
+  let data = FixedArray::make(2048, b'\x00')
+  let mut state : UInt32 = 12345
+  for i in 0..<data.length() {
+    state = state * 1664525U + 1013904223U
+    // Printable ASCII 0x20..0x7e
+    data[i] = (32 + (state >> 24).reinterpret_as_int() % 95).to_byte()
+  }
+  let mut upper_half_hits = 0
+  let mut above_32k_hits = 0
+  for pos in 0..<(data.length() - 3) {
+    let h = brotli_match_hash(data, pos, config4)
+    assert_true(h >= 0 && h < config4.table_size)
+    if h >= 65536 {
+      upper_half_hits += 1
+    }
+    if h >= 32768 {
+      above_32k_hits += 1
+    }
+  }
+  // Previously upper_half_hits and above_32k_hits were both 0 on ASCII.
+  assert_true(upper_half_hits > 500)
+  assert_true(above_32k_hits > 1000)
+}
+
+///|
+test "BrotliStream enforces q10/q11 256 MiB cap incrementally on push" {
+  let stream = BrotliStream::new(opts={
+    ..BrotliOptions::default(),
+    quality: 11,
+  })
+  stream.input_seen = brotli_hq_max_input_size
+  try stream.push([b'a']) catch {
+    @common.FbrError(code=InvalidZipData, ..) => ()
+    _ => fail("expected InvalidZipData for q11 256 MiB cap")
+  } noraise {
+    _ => fail("expected incremental q11 256 MiB cap error")
+  }
+  assert_true(stream.failed)
+}

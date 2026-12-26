@@ -4,6 +4,7 @@ fn BrotliOutputBuilder::copy_transformed_dictionary_word(
   word_offset : Int32,
   word_length : Int32,
   transform_index : Int32,
+  max_output_len? : Int32,
 ) -> Unit raise @common.FbrError {
   if transform_index < 0 || transform_index >= @common.brotli_transform_count() {
     raise @common.fbr_err(
@@ -43,38 +44,54 @@ fn BrotliOutputBuilder::copy_transformed_dictionary_word(
       msg="unknown Brotli transform",
     )
   }
+  // RFC 7932 §8: OmitFirstk / OmitLastk produce the empty string when
+  // k exceeds the dictionary word length (prefix and suffix are still emitted).
   if source_length < 0 {
+    source_length = 0
+  }
+  let total_length = prefix_length + source_length + suffix_length
+  if max_output_len is Some(limit) && total_length > limit {
     raise @common.fbr_err(
-      BrotliInvalidTransform,
-      msg="Brotli transform omits too much",
+      BrotliInvalidMetablock,
+      msg="Brotli copy length exceeds meta-block",
     )
   }
-  self.ensure(prefix_length + source_length + suffix_length)
-  @common.brotli_transform_prefix_suffix.blit_to(
-    self.buf,
-    len=prefix_length,
-    src_offset=prefix_offset + 1,
-    dst_offset=self.len,
-  )
-  self.len += prefix_length
-  let word_output_offset = self.len
-  @common.brotli_dictionary_data.blit_to(
-    self.buf,
-    len=source_length,
-    src_offset=source_offset,
-    dst_offset=self.len,
-  )
-  self.len += source_length
-  if transform_type == @common.brotli_transform_uppercase_first {
-    @common.brotli_uppercase_first(self.buf, word_output_offset, source_length)
-  } else if transform_type == @common.brotli_transform_uppercase_all {
-    @common.brotli_uppercase_all(self.buf, word_output_offset, source_length)
+  self.ensure(total_length)
+  if prefix_length > 0 {
+    @common.brotli_transform_prefix_suffix.blit_to(
+      self.buf,
+      len=prefix_length,
+      src_offset=prefix_offset + 1,
+      dst_offset=self.len,
+    )
+    self.len += prefix_length
   }
-  @common.brotli_transform_prefix_suffix.blit_to(
-    self.buf,
-    len=suffix_length,
-    src_offset=suffix_offset + 1,
-    dst_offset=self.len,
-  )
-  self.len += suffix_length
+  let word_output_offset = self.len
+  if source_length > 0 {
+    @common.brotli_dictionary_data.blit_to(
+      self.buf,
+      len=source_length,
+      src_offset=source_offset,
+      dst_offset=self.len,
+    )
+    self.len += source_length
+    if transform_type == @common.brotli_transform_uppercase_first {
+      @common.brotli_uppercase_first(
+        self.buf,
+        word_output_offset,
+        source_length,
+      )
+    } else if transform_type == @common.brotli_transform_uppercase_all {
+      @common.brotli_uppercase_all(self.buf, word_output_offset, source_length)
+    }
+  }
+  if suffix_length > 0 {
+    @common.brotli_transform_prefix_suffix.blit_to(
+      self.buf,
+      len=suffix_length,
+      src_offset=suffix_offset + 1,
+      dst_offset=self.len,
+    )
+    self.len += suffix_length
+  }
 }

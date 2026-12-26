@@ -342,6 +342,14 @@ fn brotli_has_compressible_match_density(
 }
 
 ///|
+
+///|
+/// Multiplicative hash constant matching Google Brotli's `kHashMul32`.
+/// Taking the top 17 bits (`>> 15`) uniformly populates hash tables up to
+/// 131,072 entries (`q10`/`q11`) even on ASCII inputs.
+let brotli_hash_mul32 : UInt32 = 0x1e35a7bdU
+
+///|
 fn brotli_match_hash(
   data : FixedArray[Byte],
   position : Int32,
@@ -351,20 +359,16 @@ fn brotli_match_hash(
     (config.hash_bytes >= 4 && position + 3 >= data.length()) {
     0
   } else if config.hash_bytes >= 4 {
-    (
-      (data[position].to_int() * 257) ^
-      (data[position + 1].to_int() * 131) ^
-      (data[position + 2].to_int() * 17) ^
-      data[position + 3].to_int()
-    ) &
-    config.table_mask
+    let word = data[position].to_uint() |
+      (data[position + 1].to_uint() << 8) |
+      (data[position + 2].to_uint() << 16) |
+      (data[position + 3].to_uint() << 24)
+    ((word * brotli_hash_mul32) >> 15).reinterpret_as_int() & config.table_mask
   } else {
-    (
-      (data[position].to_int() * 257) ^
-      (data[position + 1].to_int() * 17) ^
-      data[position + 2].to_int()
-    ) &
-    config.table_mask
+    let word = data[position].to_uint() |
+      (data[position + 1].to_uint() << 8) |
+      (data[position + 2].to_uint() << 16)
+    ((word * brotli_hash_mul32) >> 15).reinterpret_as_int() & config.table_mask
   }
 }
 
@@ -384,23 +388,21 @@ fn brotli_previous_match_positions(
   let end = len - hash_bytes + 1
   if hash_bytes >= 4 {
     for position in 0..<end {
-      let hash = (
-          (data[position].to_int() * 257) ^
-          (data[position + 1].to_int() * 131) ^
-          (data[position + 2].to_int() * 17) ^
-          data[position + 3].to_int()
-        ) &
+      let word = data[position].to_uint() |
+        (data[position + 1].to_uint() << 8) |
+        (data[position + 2].to_uint() << 16) |
+        (data[position + 3].to_uint() << 24)
+      let hash = ((word * brotli_hash_mul32) >> 15).reinterpret_as_int() &
         table_mask
       previous[position] = table[hash]
       table[hash] = position
     }
   } else {
     for position in 0..<end {
-      let hash = (
-          (data[position].to_int() * 257) ^
-          (data[position + 1].to_int() * 17) ^
-          data[position + 2].to_int()
-        ) &
+      let word = data[position].to_uint() |
+        (data[position + 1].to_uint() << 8) |
+        (data[position + 2].to_uint() << 16)
+      let hash = ((word * brotli_hash_mul32) >> 15).reinterpret_as_int() &
         table_mask
       previous[position] = table[hash]
       table[hash] = position
