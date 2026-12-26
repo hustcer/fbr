@@ -49,7 +49,7 @@ moon add hustcer/fbr
 Or add `hustcer/fbr` to your `moon.mod` dependencies:
 
 ```moonbit
-deps = { "hustcer/fbr": "0.8.2" }
+deps = { "hustcer/fbr": "0.9.0" }
 ```
 
 ## Decode Only

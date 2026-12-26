@@ -574,10 +574,10 @@ Brotli refines per-token Huffman tree selection through context maps:
 - **Literal context map**: 64 entries per block type, indexed by a
   `context_id` derived from the previous two literal bytes via the block's
   context mode (LSB6, MSB6, UTF-8, Signed, see RFC §7.1). Maps `(block_type
-<< 6) | context_id` to one of `NTREESL` literal Huffman trees.
+  << 6) | context_id` to one of `NTREESL` literal Huffman trees.
 - **Distance context map**: 4 entries per block type, indexed by a 2-bit
   `distance_context` derived from the current copy length. Maps `(block_type
-<< 2) | distance_context` to one of `NTREESD` distance Huffman trees.
+  << 2) | distance_context` to one of `NTREESD` distance Huffman trees.
 
 Both maps are stored on the wire as run-length-encoded sequences of
 8-bit indices, with an optional **Inverse Move-To-Front (IMTF)** transform
@@ -1064,7 +1064,7 @@ fields like `s->symbol`.
 
 - Ring buffer: `FixedArray::make(1 << window_bits, b'\x00')`.
 - Huffman arena: `FixedArray::make(HUFFMAN_TABLE_SIZE * MAX_TREE_GROUP_SIZE,
-HuffmanCode { bits: 0, value: 0 })`. Compute sizes from RFC limits.
+  HuffmanCode { bits: 0, value: 0 })`. Compute sizes from RFC limits.
 - Block-length arrays.
 
 Avoid per-meta-block allocation. Reuse arenas across meta-blocks by tracking

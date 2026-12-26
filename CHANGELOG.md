@@ -2,6 +2,92 @@
 
 All notable changes to this project will be documented in this file.
 
+## v0.9.0
+
+### Breaking
+
+- Moved internal RFC 7932 constants, lookup tables, static dictionary data, and
+  bit/Huffman helpers from `hustcer/fbr/common` to the module-private
+  `src/internal/brotli/` package. `hustcer/fbr/common` now exports only public
+  error types (`FbrError`, `FbrErrorCode`, `fbr_err`, `fbr_error_code_to_int`),
+  stream callback types (`FbrStreamHandler`, `call_handler`), and default size
+  limits (`default_max_input_size`, `default_max_output_size`).
+- Updated public integer signatures and generated interfaces (`*.mbti`) from
+  `Int` to canonical `Int32` for the current MoonBit toolchain (`0.1.20261218`).
+
+### Added
+
+- Added immutable `BytesView` / `Bytes` entry points: `brotli_bytes` and
+  `unbrotli_bytes` in `hustcer/fbr`, `hustcer/fbr/encode`, and
+  `hustcer/fbr/decode`.
+- Implemented `Eq`, `Debug`, and `Show` for `FbrError` and `FbrErrorCode`, and
+  derived `Eq` and `Debug` for `BrotliOptions` and `UnbrotliOptions`.
+
+### Changed
+
+- Rewrote `UnbrotliStream` as an incremental sliding-window decompressor with a
+  resumable state machine and a bounded ring buffer up to `1 << window_bits`
+  bytes (grown lazily from `min(4096, 1 << window_bits)`). Output is emitted as
+  data becomes available (including mid-metablock) with window-bounded memory
+  and linear decoding across arbitrary chunk splits, including 1-byte pushes.
+- Split `src/encode/encode.mbt` into modular files (`bit_writer.mbt`,
+  `block_split.mbt`, `command_prefix.mbt`, `huffman_encode.mbt`,
+  `lz77_greedy.mbt`, `metablock_writer.mbt`, `optimal_parse.mbt`) and stored
+  static dictionary and internal tables as immutable `Bytes` / `ReadOnlyArray`.
+
+### Fixed
+
+- Hardened encoder limits and correctness: upgraded `BrotliBitWriter` bit
+  positions to `Int64` with dynamic growth and clamped capacity estimation;
+  expanded `h_tree` capacity and Huffman generation to support 513..=704
+  command symbols; replaced linear XOR match hashing with multiplicative
+  hashing (`kHashMul32`) for q10/q11; propagated `window_bits` across all hash
+  and suffix-tree matchers; replaced implicit command-budget scaling with an
+  explicit `scale_commands_by_mib` flag; and fixed suffix-tree expiry via
+  in-place equal-prefix replacement and Hibbard deletion.
+- Hardened RFC 7932 decoder compliance and safety: clamped `OmitFirstk` /
+  `OmitLastk` over-omits to empty words; handled EOF tail decoding for Huffman
+  sub-tables and code-length prefixes without negative `bits_avail`; rejected
+  trailing zero bytes after stream end; replaced 16 MiB metadata-skip
+  allocations with zero-alloc `skip_bytes`; and validated simple Huffman
+  parameters and negative `max_input_size` / `max_output_size` options.
+- Hardened `UnbrotliStream` and `BrotliStream` with terminal `finished` /
+  `failed` states, reentrant `push` guards, buffer release on finish or error,
+  incremental `max_input_size` checks, and defensive chunk copying.
+
+### Performance
+
+- Lowered the q3 natural minimum match length from 10 to 6. In same-time
+  benchmarks against `v0.8.2`, q3 output decreased by 10.77% on `silesia-64k`
+  (25,789 -> 23,012 bytes) and 10.64% on `silesia-128k` (46,950 -> 41,956
+  bytes) with neutral encode time.
+- Pre-ranked q4..q8 intermediate 3-byte and 4-byte parse candidates with a
+  deterministic integer-only bit-cost estimator so only the winner runs the
+  exact meta-block writer pass, reducing aggregate q4..q8 encode time by 3.85%
+  in same-time benchmarks with byte-identical output.
+- Eliminated the 128 KiB startup bit-reversal table in favor of inline SWAR
+  `brotli_reverse_bits`, removed the per-symbol single-symbol check from the
+  `brotli_read_symbol` hot path, replaced O(N*U) unique-symbol scans in encode
+  with O(1) recording, and gated context8/context16-first selection with a
+  cheap frequency cost check.
+
+### Tests
+
+- Expanded the test suite to 212 tests passing across `wasm`, `wasm-gc`, `js`,
+  and `native`, covering sliding-window streaming, P0/P1 regressions, window
+  limits, command budgets, suffix-tree invariants, bit-cost estimation, and
+  `Bytes` API roundtrips.
+
+### Tools and docs
+
+- Enabled `moon check --deny-warn --target all` in CI and `Justfile`, added
+  `pull_request` CI triggers, and updated verification harnesses for current
+  MoonBit syntax (`pkgtype`, removal of `try?`) and configurable
+  `--testdata` / `BROTLI_TESTDATA` paths.
+- Updated `README.md`, `AGENTS.md`, and `Justfile` for the new package layout,
+  `Bytes` APIs, sliding-window stream semantics, and refreshed artifact sizes;
+  removed obsolete planning and coverage scratch files.
+
 ## v0.8.2
 
 ### Performance
