@@ -133,21 +133,42 @@ const repeats = Number(repeatsText);
 const expectedTotal = Number(expectedTotalText);
 const maxOutput = Number(maxOutputText);
 const nativeFileInput = nativeFileInputText === "true";
-const rows = [];
-for (let i = 0; i < data.length; i += 16) {
-  rows.push("  " + Array.from(data.slice(i, i + 16), b =>
-    "0x" + b.toString(16).toUpperCase().padStart(2, "0")
-  ).join(", "));
-}
-const literal = rows.join(",\n");
 const byteList = bytes => Array.from(bytes, b => `(${b}).to_byte()`).join(", ");
 const pathLiteral = byteList(Buffer.from(inputPath + "\0", "utf8"));
 const modeLiteral = byteList(Buffer.from("rb\0", "utf8"));
+let embeddedPrelude = "";
+if (!nativeFileInput) {
+  const chunkSize = 4096;
+  const chunkRows = [];
+  for (let i = 0; i < data.length; i += chunkSize) {
+    let hex = "";
+    const end = Math.min(i + chunkSize, data.length);
+    for (let j = i; j < end; j++) {
+      hex += "\\x" + data[j].toString(16).toUpperCase().padStart(2, "0");
+    }
+    chunkRows.push(`  b"${hex}",`);
+  }
+  embeddedPrelude = `///|
+let brotli_target_perf_input_chunks : ReadOnlyArray[Bytes] = [
+${chunkRows.join("\n")}
+]
+
+///|
+fn brotli_target_perf_embedded_input() -> FixedArray[Byte] {
+  let input = FixedArray::make(${data.length}, (0).to_byte())
+  let mut offset = 0
+  for chunk in brotli_target_perf_input_chunks {
+    input.blit_from_bytes(offset, chunk, 0, chunk.length())
+    offset += chunk.length()
+  }
+  input
+}
+
+`;
+}
 const inputDecl = nativeFileInput
   ? "  let input = brotli_target_perf_read_file()"
-  : `  let input : FixedArray[Byte] = [
-${literal}
-  ]`;
+  : "  let input = brotli_target_perf_embedded_input()";
 const nativePrelude = nativeFileInput ? `///|
 #external
 type BrotliTargetPerfFile
@@ -257,7 +278,7 @@ const pkg = `import {
 
 pkgtype(kind: "executable")
 `;
-const content = `${nativePrelude}///|
+const content = `${nativePrelude}${embeddedPrelude}///|
 fn main {
 ${inputDecl}
   let mut total = 0
