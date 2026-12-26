@@ -320,7 +320,7 @@ def render-report [
       ""
       "- Brotli decode and encode entry points are benchmarked through the release `target-perf` harness."
       "- Encode tables include compressed size and time. Decode tables measure decoding Google-produced `.br` streams and report time only, with compressed size shown for context."
-      "- q0 and q1 currently emit valid stored streams and are not intended to match Google Brotli's low-quality compression ratio."
+      "- q0 and q1 use fast greedy LZ77 + Huffman compression (close to Google Brotli's low-quality compression ratio; see the measured tables below)."
       "- q10 stays on the fast greedy high-quality path: much faster than Google but still larger in the high-quality range."
       "- q11 runs a bounded optimal-parse pass for every chunk up to 1 MiB, trading encode speed for a smaller stream than q10; it is still larger than Google's full Zopfli output. Its encode cost grows with input: about 2.1x Google at 128 KiB, and roughly 2.4x-2.7x between 256 KiB and 1 MiB, so q11 is the one quality that is not held to the ~250% encode-time ceiling."
       ""

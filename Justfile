@@ -31,7 +31,7 @@ fmt: __setup
 
 # Run comprehensive code check
 lint:
-    moon check --target all
+    moon check --deny-warn --target all
 
 # Build: Build the application in production mode
 b: __setup
@@ -74,7 +74,7 @@ roundtrip target='native' count='12' max_len='2048' qualities='0,1,2,9,11' batch
     nu tools/fuzz/roundtrip.nu --target {{ target }} --count {{ count }} --max-len {{ max_len }} --qualities {{ qualities }} --batch-size {{ batch_size }}
 
 # Run the Brotli ratio and external-decode harness
-ratio input='target/bench/silesia-2m.bin' qualities='2,3,4,5,6,7,8,9':
+ratio input='target/brotli-bench/silesia-2m.bin' qualities='2,3,4,5,6,7,8,9':
     nu tools/bench/ratio.nu {{ input }} --qualities {{ qualities }} --json
 
 # Run wasm-gc/native Brotli decode target-perf
@@ -157,13 +157,13 @@ typos output=('table'):
         }
       | move author --before correction
 
-# Check outdated dependencies: `just outdated` checks Node dependencies, `just outdated mbt` checks MoonBit dependencies
+# Check outdated MoonBit dependencies
 outdated:
     #!/usr/bin/env nu
 
     cd ($env.JUST_FILE_PATH | path dirname)
     moon update
-    let diff = (git diff moon.mod.json)
+    let diff = (git diff moon.mod)
     if ($diff | is-empty) {
       print $'(ansi g)All MoonBit dependencies are up to date!(ansi reset)'
     } else {

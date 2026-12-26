@@ -6,8 +6,9 @@ This repository is a pure MoonBit Brotli encoder/decoder module named `hustcer/f
 Source lives under `src/`; each directory is a MoonBit package with its own
 `moon.pkg`:
 
-- `src/common/`: shared Brotli constants, tables, dictionary, errors, and bit helpers.
-- `src/decode/`: decoder implementation and decode stream API.
+- `src/common/`: public shared errors, stream callback types, and default limits.
+- `src/internal/brotli/`: module-private RFC 7932 constants, immutable tables, dictionary, and bit/Huffman helpers.
+- `src/decode/`: decoder implementation and sliding-window decode stream API.
 - `src/encode/`: encoder implementation, hash/tree helpers, and encode stream API.
 - `src/tests/`: black-box integration tests and Brotli fixture files.
 - `docs/`: benchmark reports, package rationale, and release notes.
@@ -21,7 +22,7 @@ Generated API summaries are checked in as `pkg.generated.mbti`; refresh them wit
 Use `just` targets when possible:
 
 - `just b`: run `moon build --target all`.
-- `just lint`: run `moon check --target all`.
+- `just lint`: run `moon check --deny-warn --target all`.
 - `just test`: run `moon test --target all`.
 - `just fmt`: run `moon info` and `moon fmt`.
 - `just size` or `just size js,wasm-gc`: verify encode/decode package split artifacts.

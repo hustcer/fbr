@@ -10,7 +10,7 @@ The benchmark entry point is the reproducible way to regenerate these results.
 
 - Brotli decode and encode entry points are benchmarked through the release `target-perf` harness.
 - Encode tables include compressed size and time. Decode tables measure decoding Google-produced `.br` streams and report time only, with compressed size shown for context.
-- q0 and q1 currently emit valid stored streams and are not intended to match Google Brotli's low-quality compression ratio.
+- q0 and q1 use fast greedy LZ77 + Huffman compression (close to Google Brotli's low-quality compression ratio; see the measured tables below).
 - q10 and q11 remain valid but larger than Google output in the current high-quality range.
 
 ## Environment

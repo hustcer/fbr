@@ -8,7 +8,12 @@ on:
     branches:
       - main
       - develop
-
+    paths-ignore:
+      - "**.md"
+  pull_request:
+    branches:
+      - main
+      - develop
     paths-ignore:
       - "**.md"
 
@@ -31,6 +36,6 @@ jobs:
       - name: Check Fbr Build & Test
         run: |
           moon version --all
-          moon check --target all
+          moon check --deny-warn --target all
           moon build --target all
           moon test --target all

@@ -79,7 +79,7 @@ def byte-tokens [path: string]: nothing -> list<string> {
     $encoded
     | split chars
     | chunks 2
-    | each {|pair| $"0x($pair | str join | str downcase)" }
+    | each {|pair| $"0x($pair | str join | str lowercase)" }
   }
 }
 

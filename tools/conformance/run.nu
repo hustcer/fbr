@@ -1,8 +1,18 @@
 #!/usr/bin/env nu
 
-const corpus_dir = $"($nu.home-dir)/iWork/refs/brotli/tests/testdata"
+const default_corpus_dir = $"($nu.home-dir)/iWork/refs/brotli/tests/testdata"
 const temp_file = "src/brotli_conformance_wbtest.mbt"
 const harness_lock_dir = "tools/.harness-lock"
+
+def resolve-corpus-dir [testdata?: string]: nothing -> string {
+  if $testdata != null and ($testdata | str trim) != "" {
+    $testdata
+  } else if ("BROTLI_TESTDATA" in $env) and (($env.BROTLI_TESTDATA | str trim) != "") {
+    $env.BROTLI_TESTDATA
+  } else {
+    $default_corpus_dir
+  }
+}
 
 def process-alive [pid: int]: nothing -> bool {
   let probe = (^ps -p ($pid | into string) | complete)
@@ -78,7 +88,7 @@ def byte-tokens [path: string]: nothing -> list<string> {
     $encoded
     | split chars
     | chunks 2
-    | each {|pair| $"0x($pair | str join | str downcase)" }
+    | each {|pair| $"0x($pair | str join | str lowercase)" }
   }
 }
 
@@ -97,7 +107,7 @@ def moon-byte-array [path: string]: nothing -> string {
   }
 }
 
-def corpus-fixtures []: nothing -> list<record> {
+def corpus-fixtures [corpus_dir: string]: nothing -> list<record> {
   glob ($corpus_dir | path join "*.compressed")
   | sort
   | each {|compressed_path|
@@ -180,9 +190,11 @@ def run-fixture [fixture: record]: nothing -> record {
 
 def main [
   --fixture (-f): string # Run one corpus fixture by expected-file name.
+  --testdata: string     # Path to upstream Brotli tests/testdata (or set BROTLI_TESTDATA).
 ]: nothing -> nothing {
   acquire-harness-lock
-  let all_fixtures = corpus-fixtures
+  let corpus_dir = (resolve-corpus-dir $testdata)
+  let all_fixtures = (corpus-fixtures $corpus_dir)
   let fixtures = if $fixture == null {
     $all_fixtures
   } else {

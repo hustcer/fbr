@@ -20,24 +20,25 @@ convenience facade for applications that want both sides.
 The Brotli static dictionary is also stored in a wasm-friendly form. The RFC
 dictionary is 122,784 bytes; representing it as one huge `FixedArray[Byte]`
 literal can make wasm-gc emit one initialization instruction per byte. `fbr`
-stores the bytes as chunks and blits them into the final `FixedArray[Byte]`,
-so the dictionary is data again instead of a large block of generated startup
-code. This keeps decode-only wasm-gc artifacts close to the real data size
-without changing the public API, the dictionary bytes, or the codec behavior.
+stores the bytes as immutable `Bytes` chunks in `src/internal/brotli/` and
+assembles them into an immutable `Bytes` table, so the dictionary stays in data
+segments instead of a large block of generated startup code. This keeps
+decode-only wasm-gc artifacts close to the real data size without changing the
+public API, the dictionary bytes, or the codec behavior.
 
 Recent `just size js,wasm-gc,native` output:
 
 | target  | case        |     size |
 | ------- | ----------- | -------: |
-| wasm-gc | decode-only | 159.1 kB |
-| wasm-gc | encode-only | 211.8 kB |
-| wasm-gc | full        | 232.2 kB |
-| js      | decode-only | 605.7 kB |
-| js      | encode-only | 973.4 kB |
+| wasm-gc | decode-only | 157.4 kB |
+| wasm-gc | encode-only | 196.0 kB |
+| wasm-gc | full        | 217.7 kB |
+| js      | decode-only | 629.1 kB |
+| js      | encode-only | 913.0 kB |
 | js      | full        |   1.0 MB |
-| native  | decode-only | 507.4 kB |
-| native  | encode-only | 728.2 kB |
-| native  | full        | 790.0 kB |
+| native  | decode-only | 462.0 kB |
+| native  | encode-only | 567.0 kB |
+| native  | full        | 605.4 kB |
 
 ## Installation
 
@@ -45,20 +46,18 @@ Recent `just size js,wasm-gc,native` output:
 moon add hustcer/fbr
 ```
 
-Or add this to `moon.mod.json`:
+Or add `hustcer/fbr` to your `moon.mod` dependencies:
 
-```json
-{
-  "deps": {
-    "hustcer/fbr": "0.8.2"
-  }
-}
+```moonbit
+deps = { "hustcer/fbr": "0.8.2" }
 ```
 
 ## Decode Only
 
 ```moonbit
 let plain = @decode.unbrotli_sync(compressed)
+// Or work directly with immutable Bytes / BytesView:
+let plain_bytes = @decode.unbrotli_bytes(compressed_bytes)
 ```
 
 Use `hustcer/fbr/decode` in `moon.pkg`:
@@ -80,6 +79,8 @@ let compressed = @encode.brotli_sync(
     window_bits: 22,
   },
 )
+// Or work directly with immutable Bytes / BytesView:
+let compressed_bytes = @encode.brotli_bytes(b"hello brotli")
 ```
 
 Use `hustcer/fbr/encode` in `moon.pkg`:
@@ -97,6 +98,8 @@ The root package exposes facade wrappers and type aliases for convenience:
 ```moonbit
 let compressed = @fbr.brotli_sync(data)
 let plain = @fbr.unbrotli_sync(compressed)
+let compressed_bytes = @fbr.brotli_bytes(b"hello brotli")
+let plain_bytes = @fbr.unbrotli_bytes(compressed_bytes)
 ```
 
 Use `hustcer/fbr` in `moon.pkg`:
@@ -112,17 +115,16 @@ Size-sensitive applications should import `hustcer/fbr/decode` or
 
 ## Streams
 
-`UnbrotliStream` incrementally decompresses input chunks and emits output
-through `ondata` as complete Brotli meta-blocks become available, so decoded
-data is delivered before the final `push`. A few caveats:
+`UnbrotliStream` is a true incremental sliding-window decompressor. It maintains
+a resumable state machine and a bounded ring buffer up to `1 << window_bits`
+bytes (grown lazily from `min(4096, 1 << window_bits)`), emitting decoded output
+through `ondata` as data becomes available (including mid-metablock):
 
-- **Memory is not window-bounded.** The stream keeps the entire decompressed
-  output for its lifetime, so memory grows with total output size rather than
-  with the window. For very large payloads, prefer one-shot `unbrotli_sync`.
-- **Re-decode is per-push.** Each meta-block is decoded speculatively and rolled
-  back when the input is incomplete, so a single large meta-block fed in many
-  tiny chunks is re-decoded on every `push` (quadratic in the worst case).
-  Prefer reasonably sized chunks over byte-at-a-time input.
+- **Window-bounded memory.** Peak window memory is capped at `1 << window_bits`
+  bytes regardless of total output length.
+- **Linear incremental decoding.** Commands, literals, backward copies, and
+  uncompressed/metadata blocks resume across arbitrary chunk boundaries
+  (including 1-byte pushes) without re-decoding completed work.
 - **`UnbrotliOptions.out` is ignored.** Streaming output is delivered only
   through `ondata`; unlike one-shot `unbrotli_sync`, the stream does not write
   into a caller-provided buffer.
@@ -141,26 +143,30 @@ stream.push(chunk2, final_=true)
 
 ## Status
 
-- `brotli_sync` supports quality levels `0..=11`.
-- `unbrotli_sync` decodes RFC 7932 Brotli streams, including static dictionary
-  references and transforms.
-- `BrotliOptions` exposes `quality`, `window_bits`, and `max_input_size`.
+- `brotli_sync` and `brotli_bytes` support quality levels `0..=11`.
+- `unbrotli_sync`, `unbrotli_bytes`, and `UnbrotliStream` decode RFC 7932 Brotli
+  streams, including static dictionary references and transforms.
+- `BrotliOptions` exposes `quality`, `window_bits`, and `max_input_size`, and
+  derives `Eq` and `Debug`.
 - `UnbrotliOptions` exposes an optional caller-provided output buffer (used by
   `unbrotli_sync`; ignored by `UnbrotliStream`), `max_output_size`, and
-  `max_input_size`.
-- In production builds, `decode` imports only `common`.
-- In production builds, `encode` imports only `common`. Its `moon.pkg` imports
-  `decode` only for white-box tests.
+  `max_input_size`, and derives `Eq` and `Debug`.
+- `FbrError` and `FbrErrorCode` implement `Eq`, `Debug`, and `Show`.
+- `common` exposes only the shared public error, stream callback, and default
+  limit types; internal RFC 7932 tables and helpers live in the module-private
+  `src/internal/brotli/` package using immutable `Bytes` and `ReadOnlyArray`
+  tables.
+- In production builds, `decode` and `encode` never import each other (`encode`'s
+  `moon.pkg` imports `decode` only for white-box tests).
 - The root package imports `common`, `decode`, and `encode`, and contains only
   facade wrappers, type aliases, and shared error/default aliases.
 - `BrotliStream` is a buffering convenience wrapper, not a true incremental
   Brotli encoder.
-- The static dictionary is built from byte chunks instead of one byte-per-entry
-  `FixedArray[Byte]` literal.
 - `tools/` includes fixture, conformance, fuzz, size, and benchmark scripts.
-- q0 and q1 currently emit valid stored streams and are not intended to match
-  Google's low-quality compression ratio. q10 and q11 are valid but may still be
-  larger than Google Brotli output; see the release report for measured data.
+- All quality levels `0..=11` emit standard compressed Brotli streams (with
+  stored fallback when input is incompressible); q10 and q11 are valid but may
+  still be larger than Google Brotli's full Zopfli output — see the release
+  report for measured data.
 
 ## Size Verification
 

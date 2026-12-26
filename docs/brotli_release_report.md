@@ -10,124 +10,124 @@ The benchmark entry point is the reproducible way to regenerate these results.
 
 - Brotli decode and encode entry points are benchmarked through the release `target-perf` harness.
 - Encode tables include compressed size and time. Decode tables measure decoding Google-produced `.br` streams and report time only, with compressed size shown for context.
-- q0 and q1 currently emit valid stored streams and are not intended to match Google Brotli's low-quality compression ratio.
+- q0 and q1 use fast greedy LZ77 + Huffman compression (close to Google Brotli's low-quality compression ratio; see the measured tables below).
 - q10 stays on the fast greedy high-quality path: much faster than Google but still larger in the high-quality range.
 - q11 runs a bounded optimal-parse pass for every chunk up to 1 MiB, trading encode speed for a smaller stream than q10; it is still larger than Google's full Zopfli output. Its encode cost grows with input: about 2.1x Google at 128 KiB, and roughly 2.4x-2.7x between 256 KiB and 1 MiB, so q11 is the one quality that is not held to the ~250% encode-time ceiling.
 
 ## Environment
 
-| Item | Value |
-| --- | --- |
-| Date | 2026-08-10 |
-| MoonBit | `moon 0.1.20260803 (c19f78e 2026-08-03)` |
-| Google Brotli CLI | `brotli 1.2.0` |
-| MoonBit profile | release, via `tools/bench/target-perf.nu` |
-| MoonBit targets | `wasm-gc,native` |
-| Timing shape | `--repeats 20 --samples 3`; tables report per-operation min and avg |
+| Item              | Value                                                               |
+| ----------------- | ------------------------------------------------------------------- |
+| Date              | 2026-08-10                                                          |
+| MoonBit           | `moon 0.1.20260803 (c19f78e 2026-08-03)`                            |
+| Google Brotli CLI | `brotli 1.2.0`                                                      |
+| MoonBit profile   | release, via `tools/bench/target-perf.nu`                           |
+| MoonBit targets   | `wasm-gc,native`                                                    |
+| Timing shape      | `--repeats 20 --samples 3`; tables report per-operation min and avg |
 
 ## Inputs
 
-| File | Bytes | SHA-256 |
-| --- | --- | --- |
-| `target/brotli-bench/silesia-64k.bin` | 65,536 | `e3c2d13f13d16b0578e9900642807e48bd1dd1a3f70eb3d97b4a627e84b62e52` |
-| `target/brotli-bench/silesia-128k.bin` | 131,072 | `3a13ecc75f46423179a64063f7f004f0d85e742833797867f1c793d89fae21a9` |
-| `target/brotli-bench/silesia-1m.bin` | 1,048,576 | `92c70e5474935758a5151c31fce538a55a4fb03101323dfad6b46c7161cc6fd2` |
+| File                                   | Bytes     | SHA-256                                                            |
+| -------------------------------------- | --------- | ------------------------------------------------------------------ |
+| `target/brotli-bench/silesia-64k.bin`  | 65,536    | `e3c2d13f13d16b0578e9900642807e48bd1dd1a3f70eb3d97b4a627e84b62e52` |
+| `target/brotli-bench/silesia-128k.bin` | 131,072   | `3a13ecc75f46423179a64063f7f004f0d85e742833797867f1c793d89fae21a9` |
+| `target/brotli-bench/silesia-1m.bin`   | 1,048,576 | `92c70e5474935758a5151c31fce538a55a4fb03101323dfad6b46c7161cc6fd2` |
 
 Raw result files from this run:
 
-| File | SHA-256 |
-| --- | --- |
+| File                              | SHA-256                                                            |
+| --------------------------------- | ------------------------------------------------------------------ |
 | `docs/current-bench/encode.jsonl` | `a2bb8d3aadce6b1cd47a627ae512dd00bdfcd38687b8ec9a73a19ba400e9c8b3` |
 | `docs/current-bench/decode.jsonl` | `bf1afac95d08865d00b2e9135122dfc99de8386cb23430f039e7e116fd39445e` |
 
 ## Encode, silesia-64k
 
-| Quality | Target | Native CC | MoonBit bytes | Google bytes | Size overhead | MoonBit min ms | MoonBit avg ms | Google min ms | Google avg ms | Slowdown min |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| q0 | native | default | 27,541 | 27,226 | +1.16% | 4.27 | 4.306 | 2.909 | 2.928 | 1.47x |
-| q0 | wasm-gc | default | 27,541 | 27,226 | +1.16% | 5.298 | 7.033 | 2.909 | 2.928 | 1.82x |
-| q1 | native | default | 26,501 | 25,905 | +2.3% | 5.28 | 5.372 | 2.996 | 3.069 | 1.76x |
-| q1 | wasm-gc | default | 26,501 | 25,905 | +2.3% | 6.79 | 8.143 | 2.996 | 3.069 | 2.27x |
-| q2 | native | default | 25,087 | 24,176 | +3.77% | 7.3 | 7.412 | 3.439 | 3.595 | 2.12x |
-| q2 | wasm-gc | default | 25,087 | 24,176 | +3.77% | 9.619 | 9.97 | 3.439 | 3.595 | 2.8x |
-| q3 | native | default | 25,789 | 23,928 | +7.78% | 6.714 | 6.784 | 3.715 | 3.755 | 1.81x |
-| q3 | wasm-gc | default | 25,789 | 23,928 | +7.78% | 8.849 | 9.672 | 3.715 | 3.755 | 2.38x |
-| q4 | native | default | 23,081 | 23,186 | -0.45% | 7.259 | 8.473 | 3.719 | 3.768 | 1.95x |
-| q4 | wasm-gc | default | 23,081 | 23,186 | -0.45% | 9.15 | 9.83 | 3.719 | 3.768 | 2.46x |
-| q5 | native | default | 22,683 | 22,114 | +2.57% | 7.503 | 7.534 | 4.144 | 4.212 | 1.81x |
-| q5 | wasm-gc | default | 22,683 | 22,114 | +2.57% | 9.451 | 9.939 | 4.144 | 4.212 | 2.28x |
-| q6 | native | default | 22,917 | 22,001 | +4.16% | 4.93 | 4.944 | 4.385 | 4.43 | 1.12x |
-| q6 | wasm-gc | default | 22,917 | 22,001 | +4.16% | 6.473 | 7.782 | 4.385 | 4.43 | 1.48x |
-| q7 | native | default | 22,696 | 21,950 | +3.4% | 5.383 | 5.506 | 4.973 | 6.323 | 1.08x |
-| q7 | wasm-gc | default | 22,696 | 21,950 | +3.4% | 7.111 | 8.659 | 4.973 | 6.323 | 1.43x |
-| q8 | native | default | 22,557 | 21,931 | +2.85% | 8.439 | 8.735 | 5.626 | 5.926 | 1.5x |
-| q8 | wasm-gc | default | 22,557 | 21,931 | +2.85% | 10.47 | 12.859 | 5.626 | 5.926 | 1.86x |
-| q9 | native | default | 21,397 | 21,904 | -2.31% | 13.477 | 13.747 | 10.044 | 11.235 | 1.34x |
-| q9 | wasm-gc | default | 21,397 | 21,904 | -2.31% | 18.512 | 18.919 | 10.044 | 11.235 | 1.84x |
-| q10 | native | default | 21,302 | 19,463 | +9.45% | 9.615 | 10.067 | 26.635 | 26.875 | 0.36x |
-| q10 | wasm-gc | default | 21,302 | 19,463 | +9.45% | 12.521 | 13.672 | 26.635 | 26.875 | 0.47x |
-| q11 | native | default | 20,904 | 19,154 | +9.14% | 122.253 | 126.85 | 68.728 | 69.498 | 1.78x |
-| q11 | wasm-gc | default | 20,904 | 19,154 | +9.14% | 120.484 | 121.673 | 68.728 | 69.498 | 1.75x |
+| Quality | Target  | Native CC | MoonBit bytes | Google bytes | Size overhead | MoonBit min ms | MoonBit avg ms | Google min ms | Google avg ms | Slowdown min |
+| ------- | ------- | --------- | ------------- | ------------ | ------------- | -------------- | -------------- | ------------- | ------------- | ------------ |
+| q0      | native  | default   | 27,541        | 27,226       | +1.16%        | 4.27           | 4.306          | 2.909         | 2.928         | 1.47x        |
+| q0      | wasm-gc | default   | 27,541        | 27,226       | +1.16%        | 5.298          | 7.033          | 2.909         | 2.928         | 1.82x        |
+| q1      | native  | default   | 26,501        | 25,905       | +2.3%         | 5.28           | 5.372          | 2.996         | 3.069         | 1.76x        |
+| q1      | wasm-gc | default   | 26,501        | 25,905       | +2.3%         | 6.79           | 8.143          | 2.996         | 3.069         | 2.27x        |
+| q2      | native  | default   | 25,087        | 24,176       | +3.77%        | 7.3            | 7.412          | 3.439         | 3.595         | 2.12x        |
+| q2      | wasm-gc | default   | 25,087        | 24,176       | +3.77%        | 9.619          | 9.97           | 3.439         | 3.595         | 2.8x         |
+| q3      | native  | default   | 25,789        | 23,928       | +7.78%        | 6.714          | 6.784          | 3.715         | 3.755         | 1.81x        |
+| q3      | wasm-gc | default   | 25,789        | 23,928       | +7.78%        | 8.849          | 9.672          | 3.715         | 3.755         | 2.38x        |
+| q4      | native  | default   | 23,081        | 23,186       | -0.45%        | 7.259          | 8.473          | 3.719         | 3.768         | 1.95x        |
+| q4      | wasm-gc | default   | 23,081        | 23,186       | -0.45%        | 9.15           | 9.83           | 3.719         | 3.768         | 2.46x        |
+| q5      | native  | default   | 22,683        | 22,114       | +2.57%        | 7.503          | 7.534          | 4.144         | 4.212         | 1.81x        |
+| q5      | wasm-gc | default   | 22,683        | 22,114       | +2.57%        | 9.451          | 9.939          | 4.144         | 4.212         | 2.28x        |
+| q6      | native  | default   | 22,917        | 22,001       | +4.16%        | 4.93           | 4.944          | 4.385         | 4.43          | 1.12x        |
+| q6      | wasm-gc | default   | 22,917        | 22,001       | +4.16%        | 6.473          | 7.782          | 4.385         | 4.43          | 1.48x        |
+| q7      | native  | default   | 22,696        | 21,950       | +3.4%         | 5.383          | 5.506          | 4.973         | 6.323         | 1.08x        |
+| q7      | wasm-gc | default   | 22,696        | 21,950       | +3.4%         | 7.111          | 8.659          | 4.973         | 6.323         | 1.43x        |
+| q8      | native  | default   | 22,557        | 21,931       | +2.85%        | 8.439          | 8.735          | 5.626         | 5.926         | 1.5x         |
+| q8      | wasm-gc | default   | 22,557        | 21,931       | +2.85%        | 10.47          | 12.859         | 5.626         | 5.926         | 1.86x        |
+| q9      | native  | default   | 21,397        | 21,904       | -2.31%        | 13.477         | 13.747         | 10.044        | 11.235        | 1.34x        |
+| q9      | wasm-gc | default   | 21,397        | 21,904       | -2.31%        | 18.512         | 18.919         | 10.044        | 11.235        | 1.84x        |
+| q10     | native  | default   | 21,302        | 19,463       | +9.45%        | 9.615          | 10.067         | 26.635        | 26.875        | 0.36x        |
+| q10     | wasm-gc | default   | 21,302        | 19,463       | +9.45%        | 12.521         | 13.672         | 26.635        | 26.875        | 0.47x        |
+| q11     | native  | default   | 20,904        | 19,154       | +9.14%        | 122.253        | 126.85         | 68.728        | 69.498        | 1.78x        |
+| q11     | wasm-gc | default   | 20,904        | 19,154       | +9.14%        | 120.484        | 121.673        | 68.728        | 69.498        | 1.75x        |
 
 ## Encode, silesia-128k
 
-| Quality | Target | Native CC | MoonBit bytes | Google bytes | Size overhead | MoonBit min ms | MoonBit avg ms | Google min ms | Google avg ms | Slowdown min |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| q0 | native | default | 50,842 | 50,842 | 0% | 6.253 | 6.274 | 3.098 | 3.156 | 2.02x |
-| q0 | wasm-gc | default | 50,842 | 50,842 | 0% | 8.978 | 12.489 | 3.098 | 3.156 | 2.9x |
-| q1 | native | default | 48,610 | 47,478 | +2.38% | 7.903 | 7.971 | 3.356 | 3.401 | 2.35x |
-| q1 | wasm-gc | default | 48,610 | 47,478 | +2.38% | 11.441 | 13.874 | 3.356 | 3.401 | 3.41x |
-| q2 | native | default | 46,290 | 44,553 | +3.9% | 7.41 | 7.425 | 3.943 | 3.997 | 1.88x |
-| q2 | wasm-gc | default | 46,290 | 44,553 | +3.9% | 10.65 | 13.923 | 3.943 | 3.997 | 2.7x |
-| q3 | native | default | 46,950 | 43,877 | +7% | 10.818 | 10.83 | 3.893 | 3.904 | 2.78x |
-| q3 | wasm-gc | default | 46,950 | 43,877 | +7% | 15.345 | 16.468 | 3.893 | 3.904 | 3.94x |
-| q4 | native | default | 41,927 | 42,473 | -1.29% | 11.968 | 11.981 | 4.52 | 5.238 | 2.65x |
-| q4 | wasm-gc | default | 41,927 | 42,473 | -1.29% | 15.912 | 16.608 | 4.52 | 5.238 | 3.52x |
-| q5 | native | default | 41,260 | 40,318 | +2.34% | 12.352 | 12.366 | 5.338 | 5.346 | 2.31x |
-| q5 | wasm-gc | default | 41,260 | 40,318 | +2.34% | 16.408 | 16.847 | 5.338 | 5.346 | 3.07x |
-| q6 | native | default | 41,260 | 39,972 | +3.22% | 12.33 | 12.369 | 5.681 | 5.737 | 2.17x |
-| q6 | wasm-gc | default | 41,260 | 39,972 | +3.22% | 16.341 | 17.502 | 5.681 | 5.737 | 2.88x |
-| q7 | native | default | 40,902 | 39,720 | +2.98% | 13.959 | 14.023 | 6.379 | 6.396 | 2.19x |
-| q7 | wasm-gc | default | 40,902 | 39,720 | +2.98% | 18.527 | 18.631 | 6.379 | 6.396 | 2.9x |
-| q8 | native | default | 40,902 | 39,616 | +3.25% | 13.962 | 13.973 | 7.169 | 7.232 | 1.95x |
-| q8 | wasm-gc | default | 40,902 | 39,616 | +3.25% | 18.591 | 18.898 | 7.169 | 7.232 | 2.59x |
-| q9 | native | default | 40,207 | 39,503 | +1.78% | 13.327 | 13.454 | 9.054 | 9.417 | 1.47x |
-| q9 | wasm-gc | default | 40,207 | 39,503 | +1.78% | 18.341 | 18.422 | 9.054 | 9.417 | 2.03x |
-| q10 | native | default | 38,565 | 35,448 | +8.79% | 18.813 | 18.992 | 54.08 | 54.249 | 0.35x |
-| q10 | wasm-gc | default | 38,565 | 35,448 | +8.79% | 26.22 | 26.414 | 54.08 | 54.249 | 0.48x |
-| q11 | native | default | 37,833 | 35,027 | +8.01% | 289.437 | 292.178 | 147.591 | 148.639 | 1.96x |
-| q11 | wasm-gc | default | 37,833 | 35,027 | +8.01% | 287.577 | 292.44 | 147.591 | 148.639 | 1.95x |
+| Quality | Target  | Native CC | MoonBit bytes | Google bytes | Size overhead | MoonBit min ms | MoonBit avg ms | Google min ms | Google avg ms | Slowdown min |
+| ------- | ------- | --------- | ------------- | ------------ | ------------- | -------------- | -------------- | ------------- | ------------- | ------------ |
+| q0      | native  | default   | 50,842        | 50,842       | 0%            | 6.253          | 6.274          | 3.098         | 3.156         | 2.02x        |
+| q0      | wasm-gc | default   | 50,842        | 50,842       | 0%            | 8.978          | 12.489         | 3.098         | 3.156         | 2.9x         |
+| q1      | native  | default   | 48,610        | 47,478       | +2.38%        | 7.903          | 7.971          | 3.356         | 3.401         | 2.35x        |
+| q1      | wasm-gc | default   | 48,610        | 47,478       | +2.38%        | 11.441         | 13.874         | 3.356         | 3.401         | 3.41x        |
+| q2      | native  | default   | 46,290        | 44,553       | +3.9%         | 7.41           | 7.425          | 3.943         | 3.997         | 1.88x        |
+| q2      | wasm-gc | default   | 46,290        | 44,553       | +3.9%         | 10.65          | 13.923         | 3.943         | 3.997         | 2.7x         |
+| q3      | native  | default   | 46,950        | 43,877       | +7%           | 10.818         | 10.83          | 3.893         | 3.904         | 2.78x        |
+| q3      | wasm-gc | default   | 46,950        | 43,877       | +7%           | 15.345         | 16.468         | 3.893         | 3.904         | 3.94x        |
+| q4      | native  | default   | 41,927        | 42,473       | -1.29%        | 11.968         | 11.981         | 4.52          | 5.238         | 2.65x        |
+| q4      | wasm-gc | default   | 41,927        | 42,473       | -1.29%        | 15.912         | 16.608         | 4.52          | 5.238         | 3.52x        |
+| q5      | native  | default   | 41,260        | 40,318       | +2.34%        | 12.352         | 12.366         | 5.338         | 5.346         | 2.31x        |
+| q5      | wasm-gc | default   | 41,260        | 40,318       | +2.34%        | 16.408         | 16.847         | 5.338         | 5.346         | 3.07x        |
+| q6      | native  | default   | 41,260        | 39,972       | +3.22%        | 12.33          | 12.369         | 5.681         | 5.737         | 2.17x        |
+| q6      | wasm-gc | default   | 41,260        | 39,972       | +3.22%        | 16.341         | 17.502         | 5.681         | 5.737         | 2.88x        |
+| q7      | native  | default   | 40,902        | 39,720       | +2.98%        | 13.959         | 14.023         | 6.379         | 6.396         | 2.19x        |
+| q7      | wasm-gc | default   | 40,902        | 39,720       | +2.98%        | 18.527         | 18.631         | 6.379         | 6.396         | 2.9x         |
+| q8      | native  | default   | 40,902        | 39,616       | +3.25%        | 13.962         | 13.973         | 7.169         | 7.232         | 1.95x        |
+| q8      | wasm-gc | default   | 40,902        | 39,616       | +3.25%        | 18.591         | 18.898         | 7.169         | 7.232         | 2.59x        |
+| q9      | native  | default   | 40,207        | 39,503       | +1.78%        | 13.327         | 13.454         | 9.054         | 9.417         | 1.47x        |
+| q9      | wasm-gc | default   | 40,207        | 39,503       | +1.78%        | 18.341         | 18.422         | 9.054         | 9.417         | 2.03x        |
+| q10     | native  | default   | 38,565        | 35,448       | +8.79%        | 18.813         | 18.992         | 54.08         | 54.249        | 0.35x        |
+| q10     | wasm-gc | default   | 38,565        | 35,448       | +8.79%        | 26.22          | 26.414         | 54.08         | 54.249        | 0.48x        |
+| q11     | native  | default   | 37,833        | 35,027       | +8.01%        | 289.437        | 292.178        | 147.591       | 148.639       | 1.96x        |
+| q11     | wasm-gc | default   | 37,833        | 35,027       | +8.01%        | 287.577        | 292.44         | 147.591       | 148.639       | 1.95x        |
 
 ## Decode, silesia-1m Google Streams
 
 Each input stream in this table was produced by Google `brotli -q <quality>` from `target/brotli-bench/silesia-1m.bin`.
 
-| Google quality | Target | Native CC | Compressed bytes | Decoded bytes | MoonBit min ms | MoonBit avg ms | Google min ms | Google avg ms | Slowdown min |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| q0 | native | default | 372,056 | 1,048,576 | 8.746 | 8.816 | 5.766 | 5.874 | 1.52x |
-| q0 | wasm-gc | default | 372,056 | 1,048,576 | 19.041 | 27.635 | 5.766 | 5.874 | 3.3x |
-| q1 | native | default | 342,151 | 1,048,576 | 8.35 | 8.407 | 5.668 | 5.708 | 1.47x |
-| q1 | wasm-gc | default | 342,151 | 1,048,576 | 17.908 | 26.123 | 5.668 | 5.708 | 3.16x |
-| q2 | native | default | 320,237 | 1,048,576 | 7.852 | 7.956 | 5.763 | 5.956 | 1.36x |
-| q2 | wasm-gc | default | 320,237 | 1,048,576 | 16.879 | 25.101 | 5.763 | 5.956 | 2.93x |
-| q3 | native | default | 313,613 | 1,048,576 | 7.825 | 7.871 | 5.469 | 5.488 | 1.43x |
-| q3 | wasm-gc | default | 313,613 | 1,048,576 | 15.987 | 31.909 | 5.469 | 5.488 | 2.92x |
-| q4 | native | default | 292,262 | 1,048,576 | 7.039 | 7.046 | 5.286 | 5.374 | 1.33x |
-| q4 | wasm-gc | default | 292,262 | 1,048,576 | 17.039 | 32.59 | 5.286 | 5.374 | 3.22x |
-| q5 | native | default | 274,097 | 1,048,576 | 7.23 | 7.238 | 5.085 | 5.122 | 1.42x |
-| q5 | wasm-gc | default | 274,097 | 1,048,576 | 15.444 | 28.161 | 5.085 | 5.122 | 3.04x |
-| q6 | native | default | 269,541 | 1,048,576 | 7.156 | 7.166 | 5 | 5.054 | 1.43x |
-| q6 | wasm-gc | default | 269,541 | 1,048,576 | 15.081 | 28.909 | 5 | 5.054 | 3.02x |
-| q7 | native | default | 267,018 | 1,048,576 | 7.085 | 7.088 | 5.109 | 5.321 | 1.39x |
-| q7 | wasm-gc | default | 267,018 | 1,048,576 | 14.976 | 27.635 | 5.109 | 5.321 | 2.93x |
-| q8 | native | default | 264,917 | 1,048,576 | 6.995 | 7.001 | 5.024 | 5.07 | 1.39x |
-| q8 | wasm-gc | default | 264,917 | 1,048,576 | 14.931 | 27.483 | 5.024 | 5.07 | 2.97x |
-| q9 | native | default | 263,547 | 1,048,576 | 6.993 | 7.042 | 5.011 | 5.379 | 1.4x |
-| q9 | wasm-gc | default | 263,547 | 1,048,576 | 14.86 | 27.158 | 5.011 | 5.379 | 2.97x |
-| q10 | native | default | 242,514 | 1,048,576 | 7.035 | 7.059 | 5.366 | 5.442 | 1.31x |
-| q10 | wasm-gc | default | 242,514 | 1,048,576 | 14.314 | 19.424 | 5.366 | 5.442 | 2.67x |
-| q11 | native | default | 239,302 | 1,048,576 | 6.808 | 6.838 | 5.088 | 5.168 | 1.34x |
-| q11 | wasm-gc | default | 239,302 | 1,048,576 | 14.048 | 19.216 | 5.088 | 5.168 | 2.76x |
+| Google quality | Target  | Native CC | Compressed bytes | Decoded bytes | MoonBit min ms | MoonBit avg ms | Google min ms | Google avg ms | Slowdown min |
+| -------------- | ------- | --------- | ---------------- | ------------- | -------------- | -------------- | ------------- | ------------- | ------------ |
+| q0             | native  | default   | 372,056          | 1,048,576     | 8.746          | 8.816          | 5.766         | 5.874         | 1.52x        |
+| q0             | wasm-gc | default   | 372,056          | 1,048,576     | 19.041         | 27.635         | 5.766         | 5.874         | 3.3x         |
+| q1             | native  | default   | 342,151          | 1,048,576     | 8.35           | 8.407          | 5.668         | 5.708         | 1.47x        |
+| q1             | wasm-gc | default   | 342,151          | 1,048,576     | 17.908         | 26.123         | 5.668         | 5.708         | 3.16x        |
+| q2             | native  | default   | 320,237          | 1,048,576     | 7.852          | 7.956          | 5.763         | 5.956         | 1.36x        |
+| q2             | wasm-gc | default   | 320,237          | 1,048,576     | 16.879         | 25.101         | 5.763         | 5.956         | 2.93x        |
+| q3             | native  | default   | 313,613          | 1,048,576     | 7.825          | 7.871          | 5.469         | 5.488         | 1.43x        |
+| q3             | wasm-gc | default   | 313,613          | 1,048,576     | 15.987         | 31.909         | 5.469         | 5.488         | 2.92x        |
+| q4             | native  | default   | 292,262          | 1,048,576     | 7.039          | 7.046          | 5.286         | 5.374         | 1.33x        |
+| q4             | wasm-gc | default   | 292,262          | 1,048,576     | 17.039         | 32.59          | 5.286         | 5.374         | 3.22x        |
+| q5             | native  | default   | 274,097          | 1,048,576     | 7.23           | 7.238          | 5.085         | 5.122         | 1.42x        |
+| q5             | wasm-gc | default   | 274,097          | 1,048,576     | 15.444         | 28.161         | 5.085         | 5.122         | 3.04x        |
+| q6             | native  | default   | 269,541          | 1,048,576     | 7.156          | 7.166          | 5             | 5.054         | 1.43x        |
+| q6             | wasm-gc | default   | 269,541          | 1,048,576     | 15.081         | 28.909         | 5             | 5.054         | 3.02x        |
+| q7             | native  | default   | 267,018          | 1,048,576     | 7.085          | 7.088          | 5.109         | 5.321         | 1.39x        |
+| q7             | wasm-gc | default   | 267,018          | 1,048,576     | 14.976         | 27.635         | 5.109         | 5.321         | 2.93x        |
+| q8             | native  | default   | 264,917          | 1,048,576     | 6.995          | 7.001          | 5.024         | 5.07          | 1.39x        |
+| q8             | wasm-gc | default   | 264,917          | 1,048,576     | 14.931         | 27.483         | 5.024         | 5.07          | 2.97x        |
+| q9             | native  | default   | 263,547          | 1,048,576     | 6.993          | 7.042          | 5.011         | 5.379         | 1.4x         |
+| q9             | wasm-gc | default   | 263,547          | 1,048,576     | 14.86          | 27.158         | 5.011         | 5.379         | 2.97x        |
+| q10            | native  | default   | 242,514          | 1,048,576     | 7.035          | 7.059          | 5.366         | 5.442         | 1.31x        |
+| q10            | wasm-gc | default   | 242,514          | 1,048,576     | 14.314         | 19.424         | 5.366         | 5.442         | 2.67x        |
+| q11            | native  | default   | 239,302          | 1,048,576     | 6.808          | 6.838          | 5.088         | 5.168         | 1.34x        |
+| q11            | wasm-gc | default   | 239,302          | 1,048,576     | 14.048         | 19.216         | 5.088         | 5.168         | 2.76x        |
 
 ## Notes
 

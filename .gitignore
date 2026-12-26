@@ -5,13 +5,11 @@ target
 findings.md
 progress.md
 task_plan.md
+COVERAGE_ANALYSIS.md
 .agents/
 bisect.coverage
 .antigravitycli/
 skills-lock.json
-bench/node_modules/
-tools/zip64-fixtures/output/
-tools/zip64-fixtures/provenance.md
 tools/fuzz/corpus/*
 !tools/fuzz/corpus/.gitkeep
 tools/.harness-lock/
