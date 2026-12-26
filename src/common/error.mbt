@@ -67,20 +67,57 @@ pub impl Show for FbrErrorCode with fn output(self, logger) {
 }
 
 ///|
-pub let error_messages : Array[String] = [
-  "unexpected EOF", "invalid UTF-8 data", "invalid input data", "invalid Brotli window bits",
-  "invalid Brotli meta-block", "invalid Brotli Huffman tree", "invalid Brotli context map",
-  "invalid Brotli distance", "invalid Brotli transform", "Brotli shared dictionary not supported",
-  "Brotli large window not supported", "reserved Brotli bit pattern", "invalid Brotli padding",
-]
+fn default_error_message(code : FbrErrorCode) -> String {
+  match code {
+    UnexpectedEOF => "unexpected EOF"
+    InvalidUTF8 => "invalid UTF-8 data"
+    InvalidZipData => "invalid input data"
+    BrotliInvalidWindowBits => "invalid Brotli window bits"
+    BrotliInvalidMetablock => "invalid Brotli meta-block"
+    BrotliInvalidHuffman => "invalid Brotli Huffman tree"
+    BrotliInvalidContextMap => "invalid Brotli context map"
+    BrotliInvalidDistance => "invalid Brotli distance"
+    BrotliInvalidTransform => "invalid Brotli transform"
+    BrotliDictionaryNotSupported => "Brotli shared dictionary not supported"
+    BrotliLargeWindowNotSupported => "Brotli large window not supported"
+    BrotliReserved => "reserved Brotli bit pattern"
+    BrotliInvalidPadding => "invalid Brotli padding"
+  }
+}
 
 ///|
 /// Error raised by Brotli decoding, decompression, and encoding APIs.
 ///
 /// `code` is stable enough for branching in callers. `message` may include
 /// additional context such as the failed format check.
+#derive(Eq, Debug)
 pub(all) suberror FbrError {
   FbrError(code~ : FbrErrorCode, message~ : String)
+}
+
+///|
+pub extend FbrError with Eq::{equal, not_equal}
+
+///|
+pub extend FbrError with Debug::{to_repr}
+
+///|
+pub extend FbrError with Show::{output, to_string}
+
+///|
+/// Format an `FbrError` as `FbrError(<Code>: <message>)`.
+pub impl Show for FbrError with fn output(self, logger) {
+  match self {
+    FbrError(code~, message~) => {
+      logger.write_string("FbrError(")
+      Show::output(code, logger)
+      if message != "" {
+        logger.write_string(": ")
+        logger.write_string(message)
+      }
+      logger.write_string(")")
+    }
+  }
 }
 
 ///|
@@ -104,10 +141,6 @@ pub fn fbr_error_code_to_int(code : FbrErrorCode) -> Int32 {
 
 ///|
 pub fn fbr_err(code : FbrErrorCode, msg~ : String = "") -> FbrError {
-  let message = if msg != "" {
-    msg
-  } else {
-    error_messages[fbr_error_code_to_int(code)]
-  }
+  let message = if msg != "" { msg } else { default_error_message(code) }
   FbrError(code~, message~)
 }

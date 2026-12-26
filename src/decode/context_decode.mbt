@@ -46,12 +46,12 @@ fn brotli_read_context_map(
   }
   let alphabet_size = num_trees + max_run_length_prefix
   let table = brotli_read_huffman_code(
-    reader, alphabet_size, alphabet_size, @common.brotli_huffman_table_bits,
+    reader, alphabet_size, alphabet_size, @brotli.brotli_huffman_table_bits,
   )
   let mut index = 0
   while index < context_map_size {
     let code = brotli_read_symbol(
-      reader, table, @common.brotli_huffman_table_bits,
+      reader, table, @brotli.brotli_huffman_table_bits,
     )
     if code == 0 {
       context_map[index] = b'\x00'

@@ -3,7 +3,7 @@
 pub let brotli_min_window_bits : Int32 = 10
 
 ///|
-/// Maximum standard Brotli window size in bits. fzip intentionally rejects the
+/// Maximum standard Brotli window size in bits. fbr intentionally rejects the
 /// large-window extension above this limit.
 pub let brotli_max_window_bits : Int32 = 24
 
@@ -94,9 +94,11 @@ pub fn brotli_distance_alphabet_size(
 }
 
 ///|
-pub fn brotli_validate_window_bits(window_bits : Int32) -> Unit raise FbrError {
+pub fn brotli_validate_window_bits(
+  window_bits : Int32,
+) -> Unit raise @common.FbrError {
   if window_bits < brotli_min_window_bits ||
     window_bits > brotli_max_window_bits {
-    raise fbr_err(BrotliInvalidWindowBits)
+    raise @common.fbr_err(BrotliInvalidWindowBits)
   }
 }

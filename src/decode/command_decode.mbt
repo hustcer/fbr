@@ -21,9 +21,9 @@ fn BrotliCommand::read_into(
   command_tree : FixedArray[Int32],
 ) -> Unit raise @common.FbrError {
   let symbol = brotli_read_symbol(
-    reader, command_tree, @common.brotli_huffman_table_bits,
+    reader, command_tree, @brotli.brotli_huffman_table_bits,
   )
-  let info = @common.brotli_command_info_table[symbol]
+  let info = brotli_command_info_table[symbol]
   let insert_extra = if info.insert_len_extra_bits == 0 {
     0
   } else {
@@ -110,7 +110,7 @@ fn brotli_decode_compressed_metablock_body(
         // call and `remaining` decrement.
         for _ in 0..<command.insert_length {
           let literal = brotli_read_symbol(
-            reader, literal_tree0, @common.brotli_huffman_table_bits,
+            reader, literal_tree0, @brotli.brotli_huffman_table_bits,
           )
           if literal < 0 || literal > 255 {
             raise @common.fbr_err(
@@ -125,7 +125,7 @@ fn brotli_decode_compressed_metablock_body(
         for _ in 0..<command.insert_length {
           literal_blocks.ensure_ready(reader, header.literal_block)
           let literal = brotli_read_symbol(
-            reader, literal_tree0, @common.brotli_huffman_table_bits,
+            reader, literal_tree0, @brotli.brotli_huffman_table_bits,
           )
           if literal < 0 || literal > 255 {
             raise @common.fbr_err(
@@ -154,17 +154,17 @@ fn brotli_decode_compressed_metablock_body(
       for _ in 0..<command.insert_length {
         literal_blocks.ensure_ready(reader, header.literal_block)
         let ct = literal_blocks.current_type
-        let literal_context = @common.brotli_literal_context_id(
+        let literal_context = @brotli.brotli_literal_context_id(
           header.context_modes[ct].to_int(),
           prev1,
           prev2,
         )
-        let tree_index = lit_map[(ct << @common.brotli_literal_context_bits) +
+        let tree_index = lit_map[(ct << @brotli.brotli_literal_context_bits) +
         literal_context].to_int()
         let literal = brotli_read_symbol(
           reader,
           header.literal_trees.tree(tree_index),
-          @common.brotli_huffman_table_bits,
+          @brotli.brotli_huffman_table_bits,
         )
         if literal < 0 || literal > 255 {
           raise @common.fbr_err(
@@ -194,7 +194,7 @@ fn brotli_decode_compressed_metablock_body(
       let distance_tree_index = brotli_context_map_tree_index(
         header.distance_context_map,
         distance_blocks.current_type,
-        @common.brotli_distance_context_bits,
+        @brotli.brotli_distance_context_bits,
         command.distance_context,
       )
       let distance_tree = header.distance_trees.tree(distance_tree_index)

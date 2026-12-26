@@ -1,5 +1,6 @@
 import {
   "hustcer/fbr/common",
+  "hustcer/fbr/internal/brotli",
 }
 
 import {

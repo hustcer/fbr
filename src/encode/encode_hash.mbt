@@ -52,10 +52,10 @@ fn brotli_hash_config_for_quality(
     hash_bytes: 3,
     max_match_checks: 4,
     max_match_length: 4096,
-    max_backward_distance: (1 << window_bits) - @common.brotli_window_gap,
+    max_backward_distance: (1 << window_bits) - @brotli.brotli_window_gap,
     min_match_length: 4,
     max_distance_cache_codes: brotli_greedy_distance_cache_codes_for_quality(
-      quality, @common.brotli_num_distance_short_codes,
+      quality, @brotli.brotli_num_distance_short_codes,
     ),
     lazy_lookahead: brotli_greedy_lazy_lookahead_for_quality(quality, 3),
     scan_step: 1,
@@ -79,7 +79,7 @@ fn brotli_natural_hash_config_for_quality(
     0
   } else {
     brotli_greedy_distance_cache_codes_for_quality(
-      quality, @common.brotli_num_distance_short_codes,
+      quality, @brotli.brotli_num_distance_short_codes,
     )
   }
   let min_match_length = if quality == 0 {
@@ -102,7 +102,7 @@ fn brotli_natural_hash_config_for_quality(
       8
     },
     max_match_length: 16384,
-    max_backward_distance: (1 << window_bits) - @common.brotli_window_gap,
+    max_backward_distance: (1 << window_bits) - @brotli.brotli_window_gap,
     min_match_length,
     max_distance_cache_codes,
     lazy_lookahead: if quality <= 2 {
@@ -160,9 +160,9 @@ fn brotli_high_quality_hash_config_for_quality(
     hash_bytes: 3,
     max_match_checks,
     max_match_length: 16384,
-    max_backward_distance: (1 << window_bits) - @common.brotli_window_gap,
+    max_backward_distance: (1 << window_bits) - @brotli.brotli_window_gap,
     min_match_length,
-    max_distance_cache_codes: @common.brotli_num_distance_short_codes,
+    max_distance_cache_codes: @brotli.brotli_num_distance_short_codes,
     lazy_lookahead,
     scan_step: 1,
     max_commands,
@@ -207,10 +207,10 @@ fn brotli_intermediate_hash_config_for_quality(
     hash_bytes: 3,
     max_match_checks,
     max_match_length: 16384,
-    max_backward_distance: (1 << window_bits) - @common.brotli_window_gap,
+    max_backward_distance: (1 << window_bits) - @brotli.brotli_window_gap,
     min_match_length,
     max_distance_cache_codes: brotli_greedy_distance_cache_codes_for_quality(
-      quality, @common.brotli_num_distance_short_codes,
+      quality, @brotli.brotli_num_distance_short_codes,
     ),
     lazy_lookahead: brotli_greedy_lazy_lookahead_for_quality(quality, 3),
     scan_step: 1,
@@ -286,7 +286,7 @@ fn brotli_count_unique_literals_up_to(
   data : FixedArray[Byte],
   limit : Int32,
 ) -> Int32 {
-  let seen = FixedArray::make(@common.brotli_num_literal_symbols, false)
+  let seen = FixedArray::make(@brotli.brotli_num_literal_symbols, false)
   let mut count = 0
   for i in 0..<data.length() {
     let value = data[i].to_int()

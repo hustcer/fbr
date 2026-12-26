@@ -98,3 +98,71 @@ test "brotli roundtrip (lazy-match deferral path)" {
     }
   }
 }
+
+///|
+test "brotli_bytes and unbrotli_bytes roundtrip Bytes and sub-slices" {
+  let payload : Bytes = b"Hello, MoonBit Brotli! Hello, MoonBit Brotli! 0123456789"
+  let compressed = @fbr.brotli_bytes(payload)
+  let decompressed = @fbr.unbrotli_bytes(compressed)
+  assert_eq(decompressed, payload)
+
+  // Empty BytesView roundtrip
+  let empty_compressed = @fbr.brotli_bytes(b"")
+  assert_eq(@fbr.unbrotli_bytes(empty_compressed), b"")
+
+  // Sub-slice view (non-zero start offset and shortened end)
+  let slice : BytesView = payload[7:22]
+  let slice_compressed = @fbr.brotli_bytes(slice, opts={
+    ..@fbr.BrotliOptions::default(),
+    quality: 5,
+  })
+  assert_eq(@fbr.unbrotli_bytes(slice_compressed), slice.to_owned())
+
+  // Guard max_input_size before allocation in both Bytes helpers
+  let tiny_enc_opts : @fbr.BrotliOptions = {
+    ..@fbr.BrotliOptions::default(),
+    max_input_size: 4,
+  }
+  try @fbr.brotli_bytes(payload, opts=tiny_enc_opts) catch {
+    err =>
+      assert_eq(
+        err,
+        @fbr.fbr_err(InvalidZipData, msg="input exceeds max_input_size"),
+      )
+  } noraise {
+    _ => fail("expected InvalidZipData for oversized brotli_bytes input")
+  }
+
+  let tiny_dec_opts : @fbr.UnbrotliOptions = {
+    ..@fbr.UnbrotliOptions::default(),
+    max_input_size: 1,
+  }
+  try @fbr.unbrotli_bytes(compressed, opts=tiny_dec_opts) catch {
+    err =>
+      assert_eq(
+        err,
+        @fbr.fbr_err(InvalidZipData, msg="input exceeds max_input_size"),
+      )
+  } noraise {
+    _ => fail("expected InvalidZipData for oversized unbrotli_bytes input")
+  }
+}
+
+///|
+test "public Options Eq and root error helpers" {
+  let d1 = @fbr.UnbrotliOptions::default()
+  let d2 = @fbr.UnbrotliOptions::default()
+  let d3 = { ..d1, max_output_size: 1024, }
+  assert_eq(d1, d2)
+  assert_true(d1 != d3)
+
+  let e1 = @fbr.BrotliOptions::default()
+  let e2 = @fbr.BrotliOptions::default()
+  let e3 = { ..e1, quality: 4, }
+  assert_eq(e1, e2)
+  assert_true(e1 != e3)
+
+  let err = @fbr.fbr_err(BrotliInvalidPadding, msg="bad tail")
+  assert_eq(@fbr.fbr_error_code_to_int(BrotliInvalidPadding), 12)
+  inspect(err, content="FbrError(BrotliInvalidPadding: bad tail)")
+}

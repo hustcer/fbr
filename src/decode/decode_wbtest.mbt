@@ -625,7 +625,7 @@ test "brotli_command_info matches reference lookup cases" {
 test "brotli_command_info_table matches checked helper cases" {
   for symbol in [0, 48, 64, 128] {
     let checked = brotli_command_info(symbol)
-    let direct = @common.brotli_command_info_table[symbol]
+    let direct = brotli_command_info_table[symbol]
     assert_eq(direct.insert_len_extra_bits, checked.insert_len_extra_bits)
     assert_eq(direct.copy_len_extra_bits, checked.copy_len_extra_bits)
     assert_eq(direct.distance_code, checked.distance_code)
@@ -1036,7 +1036,7 @@ test "unbrotli_sync decodes literal-only compressed meta-block" {
   let compressed = FixedArray::make(12, b'\x00')
   let pos = write_window10_final_metablock_header(compressed, 2)
   let end_pos = write_trivial_compressed_header(compressed, pos, 16)
-  let decoded = unbrotli_sync(trim_buf(compressed, @common.shft(end_pos)))
+  let decoded = unbrotli_sync(trim_buf(compressed, @brotli.shft(end_pos)))
   inspect(str_from_u8(decoded), content="AA")
 }
 
@@ -1045,7 +1045,7 @@ test "unbrotli_sync decodes compressed implicit-distance copy" {
   let compressed = FixedArray::make(12, b'\x00')
   let pos = write_window10_final_metablock_header(compressed, 6)
   let end_pos = write_trivial_compressed_header(compressed, pos, 32)
-  let decoded = unbrotli_sync(trim_buf(compressed, @common.shft(end_pos)))
+  let decoded = unbrotli_sync(trim_buf(compressed, @brotli.shft(end_pos)))
   inspect(str_from_u8(decoded), content="AAAAAA")
 }
 
@@ -1060,7 +1060,7 @@ test "unbrotli_sync decodes compressed explicit-distance copy" {
     distance_symbol=17,
   )
   wbits(compressed, pos, 1) // distance code 17, extra bit 1 => distance 4
-  let decoded = unbrotli_sync(trim_buf(compressed, @common.shft(pos + 1)))
+  let decoded = unbrotli_sync(trim_buf(compressed, @brotli.shft(pos + 1)))
   inspect(str_from_u8(decoded), content="AAAAAA")
 }
 
@@ -1208,7 +1208,7 @@ fn make_window10_metadata_stream(
   wbits(encoded, pos, 1) // final empty meta-block
   pos += 1
   wbits(encoded, pos, 1)
-  @common.trim_buf(encoded, (pos + 7) / 8)
+  @brotli.trim_buf(encoded, (pos + 7) / 8)
 }
 
 ///|
@@ -1302,7 +1302,7 @@ test "brotli meta-block header handles six-nibble and exuberant lengths" {
   let max_header = brotli_decode_metablock_header(
     BrotliBitReader::new(max_length, 0, max_length.length()),
   )
-  assert_eq(max_header.length, @common.brotli_max_metablock_bytes)
+  assert_eq(max_header.length, @brotli.brotli_max_metablock_bytes)
 }
 
 ///|
@@ -1315,8 +1315,8 @@ test "BrotliOutputBuilder covers fixed buffer, growth, and error paths" {
 
   inspect(brotli_initial_output_capacity(0, 100), content="0")
   inspect(
-    brotli_initial_output_capacity(@common.max_int_val(), @common.max_int_val()),
-    content="\{@common.max_int_val()}",
+    brotli_initial_output_capacity(@brotli.max_int_val(), @brotli.max_int_val()),
+    content="\{@brotli.max_int_val()}",
   )
 
   let fixed = BrotliOutputBuilder::new({
@@ -1444,8 +1444,8 @@ test "BrotliBlockTracker rejects invalid block switch state" {
 ///|
 test "brotli_read_symbol rejects EOF and uninitialized table entries" {
   let one_bit_table : FixedArray[Int32] = [
-    @common.brotli_huffman_code(1, 0),
-    @common.brotli_huffman_code(1, 1),
+    @brotli.brotli_huffman_code(1, 0),
+    @brotli.brotli_huffman_code(1, 1),
   ]
   assert_fbr_error(
     () => brotli_read_symbol(BrotliBitReader::new([], 0, 0), one_bit_table, 1),
@@ -1454,8 +1454,8 @@ test "brotli_read_symbol rejects EOF and uninitialized table entries" {
   )
 
   let root_empty : FixedArray[Int32] = [
-    @common.brotli_huffman_code_empty,
-    @common.brotli_huffman_code(1, 1),
+    @brotli.brotli_huffman_code_empty,
+    @brotli.brotli_huffman_code(1, 1),
   ]
   assert_fbr_error(
     () => brotli_read_symbol(BrotliBitReader::new([0], 0, 1), root_empty, 1),
@@ -1464,10 +1464,10 @@ test "brotli_read_symbol rejects EOF and uninitialized table entries" {
   )
 
   let sub_empty : FixedArray[Int32] = [
-    @common.brotli_huffman_code(2, 2),
-    @common.brotli_huffman_code(1, 1),
-    @common.brotli_huffman_code_empty,
-    @common.brotli_huffman_code(1, 2),
+    @brotli.brotli_huffman_code(2, 2),
+    @brotli.brotli_huffman_code(1, 1),
+    @brotli.brotli_huffman_code_empty,
+    @brotli.brotli_huffman_code(1, 2),
   ]
   assert_fbr_error(
     () => brotli_read_symbol(BrotliBitReader::new([0], 0, 1), sub_empty, 1),
@@ -1490,7 +1490,7 @@ test "complex Huffman code-length decoding rejects invalid spaces and repeats" {
   )
 
   let zero_length_table = make_one_symbol_tree(
-    0, @common.brotli_num_code_length_codes,
+    0, @brotli.brotli_num_code_length_codes,
   )
   assert_fbr_error(
     () => {
@@ -1505,7 +1505,7 @@ test "complex Huffman code-length decoding rejects invalid spaces and repeats" {
   )
 
   let repeat_previous_table = make_one_symbol_tree(
-    @common.brotli_repeat_previous_code_length, @common.brotli_num_code_length_codes,
+    @brotli.brotli_repeat_previous_code_length, @brotli.brotli_num_code_length_codes,
   )
   assert_fbr_error(
     () => {
@@ -1535,7 +1535,7 @@ test "dictionary copy rejects invalid distance and transform boundaries" {
     "expected dictionary address error",
   )
 
-  let transform_count = @common.brotli_transform_count()
+  let transform_count = @brotli.brotli_transform_count()
   assert_fbr_error(
     () => output.copy_transformed_dictionary_word(0, 4, transform_count),
     BrotliInvalidTransform,
@@ -1547,11 +1547,11 @@ test "dictionary copy rejects invalid distance and transform boundaries" {
 test "dictionary transforms clamp over-omit cases to empty word per RFC 7932" {
   let mut omit_last_9 = -1
   let mut omit_first_9 = -1
-  for index in 0..<@common.brotli_transform_count() {
-    let transform_type = @common.brotli_transform_triplets[index * 3 + 1]
-    if transform_type == @common.brotli_transform_omit_last_9 {
+  for index in 0..<@brotli.brotli_transform_count() {
+    let transform_type = @brotli.brotli_transform_triplets[index * 3 + 1].to_int()
+    if transform_type == @brotli.brotli_transform_omit_last_9 {
       omit_last_9 = index
-    } else if transform_type == @common.brotli_transform_omit_first_9 {
+    } else if transform_type == @brotli.brotli_transform_omit_first_9 {
       omit_first_9 = index
     }
   }
@@ -1559,20 +1559,20 @@ test "dictionary transforms clamp over-omit cases to empty word per RFC 7932" {
   assert_true(omit_first_9 >= 0)
   let out1 = BrotliOutputBuilder::new(UnbrotliOptions::default())
   out1.copy_transformed_dictionary_word(0, 4, omit_last_9)
-  let prefix_len1 = @common.brotli_transform_string_length(
-    @common.brotli_transform_triplets[omit_last_9 * 3],
+  let prefix_len1 = @brotli.brotli_transform_string_length(
+    @brotli.brotli_transform_triplets[omit_last_9 * 3].to_int(),
   )
-  let suffix_len1 = @common.brotli_transform_string_length(
-    @common.brotli_transform_triplets[omit_last_9 * 3 + 2],
+  let suffix_len1 = @brotli.brotli_transform_string_length(
+    @brotli.brotli_transform_triplets[omit_last_9 * 3 + 2].to_int(),
   )
   assert_eq(out1.len, prefix_len1 + suffix_len1)
   let out2 = BrotliOutputBuilder::new(UnbrotliOptions::default())
   out2.copy_transformed_dictionary_word(0, 4, omit_first_9)
-  let prefix_len2 = @common.brotli_transform_string_length(
-    @common.brotli_transform_triplets[omit_first_9 * 3],
+  let prefix_len2 = @brotli.brotli_transform_string_length(
+    @brotli.brotli_transform_triplets[omit_first_9 * 3].to_int(),
   )
-  let suffix_len2 = @common.brotli_transform_string_length(
-    @common.brotli_transform_triplets[omit_first_9 * 3 + 2],
+  let suffix_len2 = @brotli.brotli_transform_string_length(
+    @brotli.brotli_transform_triplets[omit_first_9 * 3 + 2].to_int(),
   )
   assert_eq(out2.len, prefix_len2 + suffix_len2)
 }
@@ -1774,7 +1774,7 @@ test "brotli_read_symbol decodes short sub-table code at EOF without false Unexp
   lengths[260] = b'\x0e'
   lengths[261] = b'\x0f'
   lengths[262] = b'\x0f'
-  let table = @common.brotli_build_huffman_table(lengths, 263, 8)
+  let table = @brotli.brotli_build_huffman_table(lengths, 263, 8)
   // 7 dummy zero bits + 8 ones (0xff) + 1 zero bit = 16 bits ([0x80, 0x7f]).
   // After consuming 7 bits, only 9 bits remain: 8 root bits + 1 sub bit (< 7).
   let reader = BrotliBitReader::new([0x80, 0x7f], 0, 2)
@@ -1785,7 +1785,7 @@ test "brotli_read_symbol decodes short sub-table code at EOF without false Unexp
   // Now test truncated root (< 8 bits left) landing on an all-sub-table tree:
   // 512 symbols of length 9 -> every root entry is a sub-table pointer.
   let all9 = FixedArray::make(512, b'\x09')
-  let table9 = @common.brotli_build_huffman_table(all9, 512, 8)
+  let table9 = @brotli.brotli_build_huffman_table(all9, 512, 8)
   let trunc_reader = BrotliBitReader::new([0x00], 0, 1)
   ignore(trunc_reader.take_bits(1))
   assert_fbr_error(
@@ -1818,7 +1818,7 @@ test "compressed body rejects copy_length > remaining before output buffer ensur
   let compressed = FixedArray::make(12, b'\x00')
   let pos = write_window10_final_metablock_header(compressed, 3)
   let end_pos = write_trivial_compressed_header(compressed, pos, 32)
-  let stream = trim_buf(compressed, @common.shft(end_pos))
+  let stream = trim_buf(compressed, @brotli.shft(end_pos))
   let tight_out = FixedArray::make(3, b'\x00')
   assert_brotli_error(
     () => {
@@ -1880,7 +1880,7 @@ test "unbrotli_sync rejects negative max_input_size and max_output_size" {
 
 ///|
 test "brotli_read_symbol decodes single-symbol tables across buffered, partial, and 0-bit EOF" {
-  let table = @common.brotli_build_simple_huffman_table([42], 0, 8)
+  let table = @brotli.brotli_build_simple_huffman_table([42], 0, 8)
   // Buffered bits (>= root_bits): consumes 0 bits.
   let r_buf = BrotliBitReader::new([0xaa, 0xbb], 0, 2)
   ignore(r_buf.peek_bits(8))
@@ -1897,4 +1897,112 @@ test "brotli_read_symbol decodes single-symbol tables across buffered, partial, 
   let r_eof = BrotliBitReader::new([], 0, 0)
   assert_eq(brotli_read_symbol(r_eof, table, 8), 42)
   assert_eq(r_eof.bits_avail, 0)
+}
+
+///|
+test "UnbrotliStream keeps ring buffer bounded to 1 << window_bits across many wraps" {
+  // Build a 10 KiB payload (10x a 1024-byte window) using a hand-crafted
+  // single-metablock uncompressed stream with WBITS=10 (window_size = 1024),
+  // plus a compressed stream with an overlapping RLE copy longer than 1024.
+  //
+  // Part 1: 4096-byte uncompressed meta-block with WBITS=10.
+  // WBITS=10 => 1 (1b), n=0 (000, 3b), m=2 (010, 3b) => 7 bits = 0b010_000_1 = 0x21.
+  // ISLAST=0 (0), MNIBBLES=0 (00), MLEN-1=4095 (0x0fff, 16b), ISUNCOMPRESSED=1 (1).
+  // Total header bits = 7 + 1 + 2 + 16 + 1 = 27 bits -> 5 zero pad bits -> 32 bits = 4 bytes!
+  let payload = FixedArray::make(4096, b'\x00')
+  for i in 0..<payload.length() {
+    payload[i] = ((i * 13 + 7) & 0xff).to_byte()
+  }
+  let raw = FixedArray::make(4 + payload.length() + 1, b'\x00')
+  let mut bits : UInt64 = 0x21UL // 7 bits: WBITS=10
+  // bit 7: ISLAST=0, bits 8..9: MNIBBLES=0, bits 10..25: MLEN-1=0x0fff, bit 26: ISUNCOMPRESSED=1
+  bits = bits | (0x0fffUL << 10) | (1UL << 26)
+  raw[0] = (bits & 0xffUL).to_int().to_byte()
+  raw[1] = ((bits >> 8) & 0xffUL).to_int().to_byte()
+  raw[2] = ((bits >> 16) & 0xffUL).to_int().to_byte()
+  raw[3] = ((bits >> 24) & 0xffUL).to_int().to_byte()
+  payload.blit_to(raw, len=payload.length(), src_offset=0, dst_offset=4)
+  raw[4 + payload.length()] = b'\x03' // final empty meta-block
+
+  let stream = UnbrotliStream::new()
+  let chunks : Array[FixedArray[Byte]] = []
+  let mut max_buf_seen = 0
+  stream.set_ondata((chunk, _is_final) => {
+    chunks.push(chunk)
+    match stream.window {
+      Some(w) =>
+        if w.buf.length() > max_buf_seen {
+          max_buf_seen = w.buf.length()
+        }
+      None => ()
+    }
+  })
+  // Push in 173-byte slices to cross window wrap boundaries repeatedly.
+  let mut pos = 0
+  while pos < raw.length() {
+    let end = if pos + 173 < raw.length() { pos + 173 } else { raw.length() }
+    let slice = FixedArray::make(end - pos, b'\x00')
+    raw.blit_to(slice, len=slice.length(), src_offset=pos, dst_offset=0)
+    stream.push(slice, final_=end == raw.length())
+    pos = end
+  }
+  // Ring buffer must never exceed 1 << 10 = 1024 bytes even for 4096-byte output.
+  assert_true(max_buf_seen > 0 && max_buf_seen <= 1024)
+  let mut total = 0
+  for c in chunks {
+    total += c.length()
+  }
+  assert_eq(total, payload.length())
+  let mut out_idx = 0
+  for c in chunks {
+    for i in 0..<c.length() {
+      assert_eq(c[i], payload[out_idx])
+      out_idx += 1
+    }
+  }
+}
+
+///|
+test "BrotliSlidingWindow handles overlapping copies larger than window_size" {
+  let w = BrotliSlidingWindow::new(10, 100000) // window_size = 1024
+  assert_eq(w.window_size, 1024)
+  // Write 5-byte seed "ABCDE"
+  for b in [b'A', b'B', b'C', b'D', b'E'] {
+    w.write_byte(b)
+  }
+  // Simulate a 3000-byte overlapping copy at distance=5 in chunks bounded by available_pending_space
+  let emitted : Array[Byte] = []
+  let mut rem = 3000
+  while rem > 0 {
+    if w.available_pending_space() <= 0 {
+      match w.take_pending(true) {
+        Some(chunk) =>
+          for i in 0..<chunk.length() {
+            emitted.push(chunk[i])
+          }
+        None => ()
+      }
+    }
+    let step = if rem < w.available_pending_space() {
+      rem
+    } else {
+      w.available_pending_space()
+    }
+    w.copy_from_distance_chunk(5, step)
+    rem -= step
+  }
+  match w.take_pending(true) {
+    Some(chunk) =>
+      for i in 0..<chunk.length() {
+        emitted.push(chunk[i])
+      }
+    None => ()
+  }
+  assert_eq(w.buf.length(), 1024)
+  assert_eq(w.total_output, 3005)
+  assert_eq(emitted.length(), 3005)
+  let pattern : FixedArray[Byte] = [b'A', b'B', b'C', b'D', b'E']
+  for i in 0..<emitted.length() {
+    assert_eq(emitted[i], pattern[i % 5])
+  }
 }

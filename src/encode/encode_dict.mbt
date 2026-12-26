@@ -71,8 +71,8 @@ let brotli_dictionary_encode_hash_mask : Int32 = 32767
 fn brotli_dictionary_identity_word_total() -> Int32 {
   let mut total = 0
   for
-    length in @common.brotli_dictionary_min_word_length..<=@common.brotli_dictionary_max_word_length {
-    let bits = @common.brotli_dictionary_size_bits_by_length[length]
+    length in @brotli.brotli_dictionary_min_word_length..<=@brotli.brotli_dictionary_max_word_length {
+    let bits = @brotli.brotli_dictionary_size_bits_by_length[length]
     if bits > 0 {
       total += 1 << bits
     }
@@ -118,7 +118,7 @@ fn brotli_dictionary_hash_data(
 
 ///|
 fn brotli_dictionary_word_offset(length : Int32, word_index : Int32) -> Int32 {
-  @common.brotli_dictionary_offsets_by_length[length] + word_index * length
+  @brotli.brotli_dictionary_offsets_by_length[length] + word_index * length
 }
 
 ///|
@@ -127,7 +127,7 @@ fn brotli_dictionary_word_byte_at(
   word_index : Int32,
   byte_index : Int32,
 ) -> Byte {
-  @common.brotli_dictionary_data[brotli_dictionary_word_offset(
+  @brotli.brotli_dictionary_data[brotli_dictionary_word_offset(
     length, word_index,
   ) +
   byte_index]
@@ -139,12 +139,12 @@ fn brotli_dictionary_transformed_byte(
   transform_type : Int32,
   byte_index : Int32,
 ) -> Byte {
-  if transform_type == @common.brotli_transform_uppercase_all ||
+  if transform_type == @brotli.brotli_transform_uppercase_all ||
     (
-      transform_type == @common.brotli_transform_uppercase_first &&
+      transform_type == @brotli.brotli_transform_uppercase_first &&
       byte_index == 0
     ) {
-    @common.brotli_ascii_upper(value)
+    @brotli.brotli_ascii_upper(value)
   } else {
     value
   }
@@ -152,19 +152,19 @@ fn brotli_dictionary_transformed_byte(
 
 ///|
 fn brotli_dictionary_transform_type(transform_index : Int32) -> Int32 {
-  @common.brotli_transform_triplets[transform_index * 3 + 1]
+  @brotli.brotli_transform_triplets[transform_index * 3 + 1].to_int()
 }
 
 ///|
 fn brotli_dictionary_transform_prefix_length(transform_index : Int32) -> Int32 {
-  let prefix_id = @common.brotli_transform_triplets[transform_index * 3]
-  @common.brotli_transform_prefix_suffix[@common.brotli_transform_prefix_suffix_map[prefix_id]].to_int()
+  let prefix_id = @brotli.brotli_transform_triplets[transform_index * 3].to_int()
+  @brotli.brotli_transform_prefix_suffix[@brotli.brotli_transform_prefix_suffix_map[prefix_id].to_int()].to_int()
 }
 
 ///|
 fn brotli_dictionary_transform_suffix_length(transform_index : Int32) -> Int32 {
-  let suffix_id = @common.brotli_transform_triplets[transform_index * 3 + 2]
-  @common.brotli_transform_prefix_suffix[@common.brotli_transform_prefix_suffix_map[suffix_id]].to_int()
+  let suffix_id = @brotli.brotli_transform_triplets[transform_index * 3 + 2].to_int()
+  @brotli.brotli_transform_prefix_suffix[@brotli.brotli_transform_prefix_suffix_map[suffix_id].to_int()].to_int()
 }
 
 ///|
@@ -182,9 +182,9 @@ let brotli_dictionary_mixed_extra_transforms : FixedArray[Int32] = [1, 4]
 fn brotli_dictionary_same_length_transform(transform_index : Int32) -> Bool {
   let transform_type = brotli_dictionary_transform_type(transform_index)
   (
-    transform_type == @common.brotli_transform_identity ||
-    transform_type == @common.brotli_transform_uppercase_first ||
-    transform_type == @common.brotli_transform_uppercase_all
+    transform_type == @brotli.brotli_transform_identity ||
+    transform_type == @brotli.brotli_transform_uppercase_first ||
+    transform_type == @brotli.brotli_transform_uppercase_all
   ) &&
   brotli_dictionary_transform_prefix_length(transform_index) == 0 &&
   brotli_dictionary_transform_suffix_length(transform_index) == 0
@@ -208,7 +208,7 @@ fn brotli_dictionary_selected_extra_transform(transform_index : Int32) -> Bool {
 ///|
 fn brotli_dictionary_same_length_transform_count() -> Int32 {
   let mut count = 0
-  for transform_index in 0..<@common.brotli_transform_count() {
+  for transform_index in 0..<@brotli.brotli_transform_count() {
     if brotli_dictionary_same_length_transform(transform_index) {
       count += 1
     }
@@ -242,9 +242,9 @@ fn brotli_dictionary_word_is_ascii(length : Int32, word_index : Int32) -> Bool {
 
 ///|
 fn brotli_dictionary_transform_source_start(transform_type : Int32) -> Int32 {
-  if transform_type >= @common.brotli_transform_omit_first_1 &&
-    transform_type <= @common.brotli_transform_omit_first_9 {
-    transform_type - (@common.brotli_transform_omit_first_1 - 1)
+  if transform_type >= @brotli.brotli_transform_omit_first_1 &&
+    transform_type <= @brotli.brotli_transform_omit_first_9 {
+    transform_type - (@brotli.brotli_transform_omit_first_1 - 1)
   } else {
     0
   }
@@ -255,11 +255,11 @@ fn brotli_dictionary_transform_source_length(
   length : Int32,
   transform_type : Int32,
 ) -> Int32 {
-  if transform_type <= @common.brotli_transform_omit_last_9 {
+  if transform_type <= @brotli.brotli_transform_omit_last_9 {
     length - transform_type
-  } else if transform_type >= @common.brotli_transform_omit_first_1 &&
-    transform_type <= @common.brotli_transform_omit_first_9 {
-    length - (transform_type - (@common.brotli_transform_omit_first_1 - 1))
+  } else if transform_type >= @brotli.brotli_transform_omit_first_1 &&
+    transform_type <= @brotli.brotli_transform_omit_first_9 {
+    length - (transform_type - (@brotli.brotli_transform_omit_first_1 - 1))
   } else {
     length
   }
@@ -271,19 +271,19 @@ fn brotli_dictionary_transform_output_length(
   transform_index : Int32,
 ) -> Int32 {
   let transform_type = brotli_dictionary_transform_type(transform_index)
-  if transform_type == @common.brotli_transform_shift_first ||
-    transform_type == @common.brotli_transform_shift_all {
+  if transform_type == @brotli.brotli_transform_shift_first ||
+    transform_type == @brotli.brotli_transform_shift_all {
     return -1
   }
-  if transform_type > @common.brotli_transform_omit_last_9 &&
-    transform_type < @common.brotli_transform_uppercase_first {
+  if transform_type > @brotli.brotli_transform_omit_last_9 &&
+    transform_type < @brotli.brotli_transform_uppercase_first {
     return -1
   }
-  if transform_type > @common.brotli_transform_uppercase_all &&
-    transform_type < @common.brotli_transform_omit_first_1 {
+  if transform_type > @brotli.brotli_transform_uppercase_all &&
+    transform_type < @brotli.brotli_transform_omit_first_1 {
     return -1
   }
-  if transform_type > @common.brotli_transform_omit_first_9 {
+  if transform_type > @brotli.brotli_transform_omit_first_9 {
     return -1
   }
   let source_length = brotli_dictionary_transform_source_length(
@@ -302,7 +302,7 @@ fn brotli_dictionary_transform_string_byte(
   string_id : Int32,
   byte_index : Int32,
 ) -> Byte {
-  @common.brotli_transform_prefix_suffix[@common.brotli_transform_prefix_suffix_map[string_id] +
+  @brotli.brotli_transform_prefix_suffix[@brotli.brotli_transform_prefix_suffix_map[string_id].to_int() +
   1 +
   byte_index]
 }
@@ -315,9 +315,9 @@ fn brotli_dictionary_transform_output_byte(
   output_index : Int32,
 ) -> Byte {
   let triplet_offset = transform_index * 3
-  let prefix_id = @common.brotli_transform_triplets[triplet_offset]
-  let transform_type = @common.brotli_transform_triplets[triplet_offset + 1]
-  let suffix_id = @common.brotli_transform_triplets[triplet_offset + 2]
+  let prefix_id = @brotli.brotli_transform_triplets[triplet_offset].to_int()
+  let transform_type = @brotli.brotli_transform_triplets[triplet_offset + 1].to_int()
+  let suffix_id = @brotli.brotli_transform_triplets[triplet_offset + 2].to_int()
   let prefix_length = brotli_dictionary_transform_prefix_length(transform_index)
   if output_index < prefix_length {
     return brotli_dictionary_transform_string_byte(prefix_id, output_index)
@@ -355,22 +355,22 @@ fn brotli_dictionary_transform_allowed(
     return false
   }
   if brotli_dictionary_transform_output_length(length, transform_index) <
-    @common.brotli_dictionary_min_word_length {
+    @brotli.brotli_dictionary_min_word_length {
     return false
   }
   let transform_type = brotli_dictionary_transform_type(transform_index)
-  if transform_type == @common.brotli_transform_identity {
+  if transform_type == @brotli.brotli_transform_identity {
     true
-  } else if transform_type == @common.brotli_transform_uppercase_first {
+  } else if transform_type == @brotli.brotli_transform_uppercase_first {
     let first = brotli_dictionary_word_byte_at(length, word_index, 0).to_int()
     first >= 97 && first <= 122
-  } else if transform_type == @common.brotli_transform_uppercase_all {
+  } else if transform_type == @brotli.brotli_transform_uppercase_all {
     brotli_dictionary_word_is_ascii(length, word_index) &&
     brotli_dictionary_word_has_ascii_lower(length, word_index)
-  } else if transform_type <= @common.brotli_transform_omit_last_9 ||
+  } else if transform_type <= @brotli.brotli_transform_omit_last_9 ||
     (
-      transform_type >= @common.brotli_transform_omit_first_1 &&
-      transform_type <= @common.brotli_transform_omit_first_9
+      transform_type >= @brotli.brotli_transform_omit_first_1 &&
+      transform_type <= @brotli.brotli_transform_omit_first_9
     ) {
     true
   } else {
@@ -387,7 +387,7 @@ fn brotli_add_dictionary_encode_entry(
   transform_index : Int32,
 ) -> Int32 {
   brotli_add_dictionary_encode_entry_with_min_output(
-    builder, entry, length, word_index, transform_index, @common.brotli_dictionary_min_word_length,
+    builder, entry, length, word_index, transform_index, @brotli.brotli_dictionary_min_word_length,
   )
 }
 
@@ -437,12 +437,12 @@ fn brotli_build_dictionary_encode_index() -> BrotliDictionaryEncodeIndex {
   let builder = brotli_dictionary_index_builder_new(total)
   let mut entry = 0
   for
-    length in @common.brotli_dictionary_min_word_length..<=@common.brotli_dictionary_max_word_length {
-    let bits = @common.brotli_dictionary_size_bits_by_length[length]
+    length in @brotli.brotli_dictionary_min_word_length..<=@brotli.brotli_dictionary_max_word_length {
+    let bits = @brotli.brotli_dictionary_size_bits_by_length[length]
     if bits > 0 {
       let word_count = 1 << bits
       for word_index in 0..<word_count {
-        for transform_index in 0..<@common.brotli_transform_count() {
+        for transform_index in 0..<@brotli.brotli_transform_count() {
           entry = brotli_add_dictionary_encode_entry(
             builder, entry, length, word_index, transform_index,
           )
@@ -462,8 +462,8 @@ fn brotli_build_dictionary_encode_index_min_output(
   let builder = brotli_dictionary_index_builder_new(total)
   let mut entry = 0
   for
-    length in @common.brotli_dictionary_min_word_length..<=@common.brotli_dictionary_max_word_length {
-    let bits = @common.brotli_dictionary_size_bits_by_length[length]
+    length in @brotli.brotli_dictionary_min_word_length..<=@brotli.brotli_dictionary_max_word_length {
+    let bits = @brotli.brotli_dictionary_size_bits_by_length[length]
     if bits > 0 {
       let word_count = 1 << bits
       for word_index in 0..<word_count {
@@ -598,7 +598,7 @@ fn brotli_encoder_max_distance(
   output_len : Int32,
   window_bits : Int32,
 ) -> Int32 {
-  let cap = (1 << window_bits) - @common.brotli_window_gap
+  let cap = (1 << window_bits) - @brotli.brotli_window_gap
   if output_len < cap {
     output_len
   } else {
@@ -618,13 +618,13 @@ fn brotli_find_identity_dictionary_match(
     return None
   }
   let max_length = if data.length() - position <
-    @common.brotli_dictionary_max_word_length {
+    @brotli.brotli_dictionary_max_word_length {
     data.length() - position
   } else {
-    @common.brotli_dictionary_max_word_length
+    @brotli.brotli_dictionary_max_word_length
   }
   let mut output_length = max_length
-  while output_length >= @common.brotli_dictionary_min_word_length {
+  while output_length >= @brotli.brotli_dictionary_min_word_length {
     let output_ends_word = brotli_dictionary_word_byte(
       data[position + output_length - 1],
     )
@@ -641,7 +641,7 @@ fn brotli_find_identity_dictionary_match(
             global_position, window_bits,
           )
           let word_count = 1 <<
-            @common.brotli_dictionary_size_bits_by_length[length]
+            @brotli.brotli_dictionary_size_bits_by_length[length]
           let distance = max_distance +
             1 +
             index.word_indices[entry] +
@@ -663,7 +663,7 @@ fn brotli_build_identity_dictionary_commands(
   base_offset : Int32,
   window_bits : Int32,
 ) -> Array[BrotliEncodeCommand]? {
-  if data.length() < @common.brotli_dictionary_min_word_length ||
+  if data.length() < @brotli.brotli_dictionary_min_word_length ||
     data.length() > 4096 {
     return None
   }

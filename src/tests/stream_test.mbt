@@ -462,3 +462,165 @@ test "UnbrotliStream handles multi-metablock streams with O(1) output rollback" 
   assert_true(empty_finals[empty_finals.length() - 1])
   assert_true(bytes_eq(collect_bytes(empty_out), payload))
 }
+
+///|
+test "UnbrotliStream emits decoded bytes mid-metablock before metablock ends" {
+  // Compress a 12 KiB text payload into a single compressed meta-block.
+  let seed : Bytes = b"The quick brown fox jumps over the lazy dog. Compression streaming test with English words, numbers 1234567890, and punctuation! "
+  let payload = FixedArray::make(12288, b'\x00')
+  for i in 0..<payload.length() {
+    payload[i] = seed[i % seed.length()]
+  }
+  let compressed = @fbr.brotli_sync(payload, opts={
+    ..@fbr.BrotliOptions::default(),
+    quality: 5,
+    window_bits: 10,
+  })
+  assert_true(compressed.length() > 40)
+  // Feed the first ~60% of the single compressed stream (mid-metablock!).
+  let mid = compressed.length() * 3 / 5
+  let stream = @fbr.UnbrotliStream::new()
+  let output : Array[FixedArray[Byte]] = []
+  let finals : Array[Bool] = []
+  stream.set_ondata((chunk, is_final) => {
+    output.push(chunk)
+    finals.push(is_final)
+  })
+  stream.push(test_slice(compressed, 0, mid))
+  // Must have emitted partial decoded bytes BEFORE the meta-block finished!
+  let emitted_mid = collect_bytes(output)
+  assert_true(emitted_mid.length() > 0)
+  assert_true(emitted_mid.length() < payload.length())
+  assert_false(finals[finals.length() - 1])
+  for i in 0..<emitted_mid.length() {
+    assert_eq(emitted_mid[i], payload[i])
+  }
+  // Feed the rest and verify the full reconstructed payload matches exactly.
+  stream.push(test_slice(compressed, mid, compressed.length()), final_=true)
+  assert_true(finals[finals.length() - 1])
+  assert_true(bytes_eq(collect_bytes(output), payload))
+}
+
+///|
+test "UnbrotliStream handles sliding-window wrap-around with WBITS=10 across varied payloads and 1-byte pushes" {
+  // Build a >10 KiB payload (>10x the 1024-byte window) combining:
+  // - English prose (triggers RFC 7932 static dictionary + transforms + UTF-8 contexts)
+  // - Long repetitive runs (triggers overlapping copies > window_size)
+  // - Pseudo-random bytes (triggers literals across wrap boundaries)
+  let prose : Bytes = b"In addition to the development of the software, the implementation provides streaming decompression with a bounded sliding window. "
+  let payload = FixedArray::make(10500, b'\x00')
+  let mut pos = 0
+  // 0..3500: English prose with small variations
+  while pos < 3500 {
+    payload[pos] = prose[pos % prose.length()]
+    pos += 1
+  }
+  // 3500..6500: 3000-byte periodic run of length 7 (overlapping copy > 1024)
+  let pat : Bytes = b"abcdefg"
+  while pos < 6500 {
+    payload[pos] = pat[(pos - 3500) % pat.length()]
+    pos += 1
+  }
+  // 6500..8500: 2000-byte single-byte RLE run (distance=1 copy > 1024)
+  while pos < 8500 {
+    payload[pos] = b'Z'
+    pos += 1
+  }
+  // 8500..10500: pseudo-random + prose tail
+  let mut rng : UInt32 = 0x9e3779b9U
+  while pos < 10500 {
+    if pos < 9500 {
+      rng = rng * 1664525U + 1013904223U
+      payload[pos] = (rng >> 24).reinterpret_as_int().to_byte()
+    } else {
+      payload[pos] = prose[pos % prose.length()]
+    }
+    pos += 1
+  }
+
+  for q in [2, 5, 9, 11] {
+    let compressed = @fbr.brotli_sync(payload, opts={
+      ..@fbr.BrotliOptions::default(),
+      quality: q,
+      window_bits: 10,
+    })
+    assert_true(bytes_eq(@fbr.unbrotli_sync(compressed), payload))
+
+    // Stream 1 byte at a time (exercises incremental state machine without O(N^2) re-decode)
+    let stream1 = @fbr.UnbrotliStream::new()
+    let out1 : Array[FixedArray[Byte]] = []
+    let finals1 : Array[Bool] = []
+    stream1.set_ondata((chunk, is_final) => {
+      out1.push(chunk)
+      finals1.push(is_final)
+    })
+    for i in 0..<compressed.length() {
+      stream1.push(
+        test_slice(compressed, i, i + 1),
+        final_=i + 1 == compressed.length(),
+      )
+    }
+    assert_true(finals1.length() > 0 && finals1[finals1.length() - 1])
+    assert_true(bytes_eq(collect_bytes(out1), payload))
+
+    // Stream in irregular chunk sizes (prime sizes)
+    let stream2 = @fbr.UnbrotliStream::new()
+    let out2 : Array[FixedArray[Byte]] = []
+    let finals2 : Array[Bool] = []
+    stream2.set_ondata((chunk, is_final) => {
+      out2.push(chunk)
+      finals2.push(is_final)
+    })
+    let steps : FixedArray[Int32] = [3, 7, 19, 53, 127, 2]
+    let mut off = 0
+    let mut si = 0
+    while off < compressed.length() {
+      let step = steps[si % steps.length()]
+      si += 1
+      let end = if off + step < compressed.length() {
+        off + step
+      } else {
+        compressed.length()
+      }
+      stream2.push(
+        test_slice(compressed, off, end),
+        final_=end == compressed.length(),
+      )
+      off = end
+    }
+    assert_true(finals2.length() > 0 && finals2[finals2.length() - 1])
+    assert_true(bytes_eq(collect_bytes(out2), payload))
+  }
+}
+
+///|
+test "UnbrotliStream skips multi-chunk metadata meta-block incrementally" {
+  // Construct: WBITS=16 (0, 1b), ISLAST=0 (0, 1b), MNIBBLES=3 (11, 2b),
+  // RESERVED=0 (0, 1b), MSKIPBYTES=1 (01, 2b), MSKIPLEN-1=200 (0xc8, 8b),
+  // 1 zero pad bit -> 16 bits = 2 bytes header, followed by 201 metadata bytes,
+  // followed by final empty meta-block (0x03).
+  let meta_len = 201
+  let raw = FixedArray::make(2 + meta_len + 1, b'\x00')
+  // bits: 0 (WBITS=16), 0 (ISLAST), 11 (MNIBBLES=3), 0 (RES), 01 (MSKIPBYTES=1), 0xc8 (MSKIPLEN-1=200), 0 (pad)
+  let hdr : Int32 = (0b11 << 2) | (0b01 << 5) | ((meta_len - 1) << 7)
+  raw[0] = (hdr & 0xff).to_byte()
+  raw[1] = ((hdr >> 8) & 0xff).to_byte()
+  for i in 0..<meta_len {
+    raw[2 + i] = ((i * 31) & 0xff).to_byte()
+  }
+  raw[2 + meta_len] = b'\x03'
+  assert_eq(@fbr.unbrotli_sync(raw).length(), 0)
+
+  let stream = @fbr.UnbrotliStream::new()
+  let out : Array[FixedArray[Byte]] = []
+  let finals : Array[Bool] = []
+  stream.set_ondata((chunk, is_final) => {
+    out.push(chunk)
+    finals.push(is_final)
+  })
+  for i in 0..<raw.length() {
+    stream.push(test_slice(raw, i, i + 1), final_=i + 1 == raw.length())
+  }
+  assert_eq(collect_bytes(out).length(), 0)
+  assert_true(finals.length() == 1 && finals[0])
+}

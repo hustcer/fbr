@@ -7,7 +7,7 @@ fn brotli_read_simple_huffman_code(
 ) -> FixedArray[Int32] raise @common.FbrError {
   let num_symbols_code = reader.take_bits(2).reinterpret_as_int()
   let num_symbols_to_read = num_symbols_code + 1
-  let max_bits = @common.brotli_log2_floor_plus_one(alphabet_size_max - 1)
+  let max_bits = @brotli.brotli_log2_floor_plus_one(alphabet_size_max - 1)
   let symbols = FixedArray::make(4, 0)
   for i in 0..<num_symbols_to_read {
     let value = reader.take_bits(max_bits).reinterpret_as_int()
@@ -34,7 +34,7 @@ fn brotli_read_simple_huffman_code(
   } else {
     num_symbols_code
   }
-  @common.brotli_build_simple_huffman_table(
+  @brotli.brotli_build_simple_huffman_table(
     symbols, final_num_symbols_code, root_bits,
   )
 }
@@ -44,10 +44,10 @@ fn brotli_read_code_length_code_lengths(
   reader : BrotliBitReader,
   skip : Int32,
 ) -> FixedArray[Byte] raise @common.FbrError {
-  let lengths = FixedArray::make(@common.brotli_num_code_length_codes, b'\x00')
+  let lengths = FixedArray::make(@brotli.brotli_num_code_length_codes, b'\x00')
   let mut num_codes = 0
   let mut space = 32
-  for i in skip..<@common.brotli_num_code_length_codes {
+  for i in skip..<@brotli.brotli_num_code_length_codes {
     reader.refill_available(4)
     if reader.bits_avail == 0 {
       raise @common.fbr_err(
@@ -56,8 +56,8 @@ fn brotli_read_code_length_code_lengths(
       )
     }
     let ix = (reader.bit_buf.to_uint() & 0xfU).reinterpret_as_int()
-    let prefix_len = @common.brotli_code_length_prefix_length[ix]
-    let value = @common.brotli_code_length_prefix_value[ix]
+    let prefix_len = @brotli.brotli_code_length_prefix_length[ix]
+    let value = @brotli.brotli_code_length_prefix_value[ix]
     if prefix_len > reader.bits_avail {
       raise @common.fbr_err(
         UnexpectedEOF,
@@ -66,7 +66,7 @@ fn brotli_read_code_length_code_lengths(
     }
     reader.bit_buf = reader.bit_buf >> prefix_len
     reader.bits_avail -= prefix_len
-    let code_len_idx = @common.brotli_code_length_code_order[i]
+    let code_len_idx = @brotli.brotli_code_length_code_order[i]
     lengths[code_len_idx] = value.to_byte()
     if value != 0 {
       space -= 32 >> value
@@ -101,13 +101,13 @@ fn brotli_decode_symbol_code_lengths(
   let mut symbol = 0
   let mut repeat = 0
   let mut space = 32768
-  let mut prev_code_len = @common.brotli_initial_repeated_code_length
+  let mut prev_code_len = @brotli.brotli_initial_repeated_code_length
   let mut repeat_code_len = 0
   while symbol < alphabet_size && space > 0 {
     let code_len = brotli_read_symbol(
-      reader, code_length_table, @common.brotli_huffman_max_code_length_code_length,
+      reader, code_length_table, @brotli.brotli_huffman_max_code_length_code_length,
     )
-    if code_len < @common.brotli_repeat_previous_code_length {
+    if code_len < @brotli.brotli_repeat_previous_code_length {
       repeat = 0
       lengths[symbol] = code_len.to_byte()
       if code_len != 0 {
@@ -122,9 +122,9 @@ fn brotli_decode_symbol_code_lengths(
       }
       symbol += 1
     } else {
-      let extra_bits = if code_len == @common.brotli_repeat_previous_code_length {
+      let extra_bits = if code_len == @brotli.brotli_repeat_previous_code_length {
         2
-      } else if code_len == @common.brotli_repeat_zero_code_length {
+      } else if code_len == @brotli.brotli_repeat_zero_code_length {
         3
       } else {
         raise @common.fbr_err(
@@ -132,7 +132,7 @@ fn brotli_decode_symbol_code_lengths(
           msg="invalid code-length repeat",
         )
       }
-      let new_len = if code_len == @common.brotli_repeat_previous_code_length {
+      let new_len = if code_len == @brotli.brotli_repeat_previous_code_length {
         prev_code_len
       } else {
         0
@@ -190,13 +190,13 @@ fn brotli_read_complex_huffman_code(
   let code_length_code_lengths = brotli_read_code_length_code_lengths(
     reader, marker,
   )
-  let code_length_table = @common.brotli_build_huffman_table(
-    code_length_code_lengths, @common.brotli_num_code_length_codes, @common.brotli_huffman_max_code_length_code_length,
+  let code_length_table = @brotli.brotli_build_huffman_table(
+    code_length_code_lengths, @brotli.brotli_num_code_length_codes, @brotli.brotli_huffman_max_code_length_code_length,
   )
   let code_lengths = brotli_decode_symbol_code_lengths(
     reader, code_length_table, alphabet_size_limit,
   )
-  @common.brotli_build_huffman_table(
+  @brotli.brotli_build_huffman_table(
     code_lengths, alphabet_size_limit, root_bits,
   )
 }

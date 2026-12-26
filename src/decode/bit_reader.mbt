@@ -169,6 +169,11 @@ fn BrotliBitReader::align_to_byte(
 }
 
 ///|
+fn BrotliBitReader::available_bytes(self : BrotliBitReader) -> Int32 {
+  (self.bits_avail >> 3) + (self.byte_end - self.byte_pos)
+}
+
+///|
 fn BrotliBitReader::take_bytes(
   self : BrotliBitReader,
   out : FixedArray[Byte],

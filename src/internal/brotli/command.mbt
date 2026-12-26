@@ -9,25 +9,23 @@ pub(all) struct BrotliCommandInfo {
 }
 
 ///|
-
-///|
-pub let brotli_insert_length_extra_bits : FixedArray[Int32] = [
+pub let brotli_insert_length_extra_bits : ReadOnlyArray[Int32] = [
   0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 12, 14, 24,
 ]
 
 ///|
-pub let brotli_copy_length_extra_bits : FixedArray[Int32] = [
+pub let brotli_copy_length_extra_bits : ReadOnlyArray[Int32] = [
   0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 7, 8, 9, 10, 24,
 ]
 
 ///|
-pub let brotli_command_cell_pos : FixedArray[Int32] = [
+pub let brotli_command_cell_pos : ReadOnlyArray[Int32] = [
   0, 1, 0, 1, 8, 9, 2, 16, 10, 17, 18,
 ]
 
 ///|
 pub fn brotli_prefix_offset(
-  extra_bits : FixedArray[Int32],
+  extra_bits : ReadOnlyArray[Int32],
   code : Int32,
   initial : Int32,
 ) -> Int32 {
@@ -65,24 +63,4 @@ pub fn brotli_build_command_info(symbol : Int32) -> BrotliCommandInfo {
     ),
     copy_len_offset,
   }
-}
-
-///|
-pub let brotli_command_info_table : FixedArray[BrotliCommandInfo] = {
-  let table = FixedArray::make(
-    brotli_num_command_symbols,
-    brotli_build_command_info(0),
-  )
-  for symbol in 0..<brotli_num_command_symbols {
-    table[symbol] = brotli_build_command_info(symbol)
-  }
-  table
-}
-
-///|
-pub fn brotli_command_info(symbol : Int32) -> BrotliCommandInfo raise FbrError {
-  if symbol < 0 || symbol >= brotli_num_command_symbols {
-    raise fbr_err(BrotliInvalidMetablock, msg="invalid Brotli command symbol")
-  }
-  brotli_command_info_table[symbol]
 }

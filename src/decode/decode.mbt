@@ -21,19 +21,9 @@ fn brotli_decode_window_bits(
 }
 
 ///|
-fn brotli_validate_window_bits(
-  window_bits : Int32,
-) -> Unit raise @common.FbrError {
-  if window_bits < @common.brotli_min_window_bits ||
-    window_bits > @common.brotli_max_window_bits {
-    raise @common.fbr_err(BrotliInvalidWindowBits)
-  }
-}
-
-///|
 fn brotli_empty_output(opts : UnbrotliOptions) -> FixedArray[Byte] {
   match opts.out {
-    Some(out) => @common.trim_buf(out, 0)
+    Some(out) => @brotli.trim_buf(out, 0)
     None => FixedArray::make(0, b'\x00')
   }
 }
@@ -57,7 +47,7 @@ priv struct BrotliOutputBuilder {
 
 ///|
 priv struct BrotliDecoderState {
-  distance_ring : @common.BrotliDistanceRing
+  distance_ring : @brotli.BrotliDistanceRing
   max_backward_distance : Int32
 }
 
@@ -66,19 +56,8 @@ fn BrotliDecoderState::new_with_window_bits(
   window_bits : Int32,
 ) -> BrotliDecoderState {
   {
-    distance_ring: @common.BrotliDistanceRing::new(),
-    max_backward_distance: (1 << window_bits) - @common.brotli_window_gap,
-  }
-}
-
-///|
-/// Deep-copy the decoder state. The distance ring is the only mutable
-/// cross-meta-block state carried here, so cloning it (plus the immutable
-/// `max_backward_distance`) yields a fully independent snapshot.
-fn BrotliDecoderState::clone(self : BrotliDecoderState) -> BrotliDecoderState {
-  {
-    distance_ring: self.distance_ring.clone(),
-    max_backward_distance: self.max_backward_distance,
+    distance_ring: @brotli.BrotliDistanceRing::new(),
+    max_backward_distance: (1 << window_bits) - @brotli.brotli_window_gap,
   }
 }
 
@@ -104,8 +83,8 @@ fn brotli_initial_output_capacity(
   }
   let min_capacity = 4096
   let base = if input_len > min_capacity { input_len } else { min_capacity }
-  let scaled = if input_len > @common.max_int_val() / 5 {
-    @common.max_int_val()
+  let scaled = if input_len > @brotli.max_int_val() / 5 {
+    @brotli.max_int_val()
   } else {
     input_len * 5
   }
@@ -166,7 +145,7 @@ fn BrotliOutputBuilder::ensure(
     capacity = 1
   }
   while capacity < needed {
-    if capacity > @common.max_int_val() / 2 {
+    if capacity > @brotli.max_int_val() / 2 {
       capacity = needed
       break
     }
@@ -182,7 +161,7 @@ fn BrotliOutputBuilder::ensure(
 
 ///|
 fn BrotliOutputBuilder::finish(self : BrotliOutputBuilder) -> FixedArray[Byte] {
-  @common.trim_buf(self.buf, self.len)
+  @brotli.trim_buf(self.buf, self.len)
 }
 
 ///|
@@ -312,7 +291,7 @@ fn brotli_decode_metablock_header(
     length = length | (part << (i * 4))
   }
   length += 1
-  if length > @common.brotli_max_metablock_bytes {
+  if length > @brotli.brotli_max_metablock_bytes {
     raise @common.fbr_err(
       BrotliInvalidMetablock,
       msg="Brotli meta-block too large",
@@ -383,7 +362,7 @@ fn brotli_decode_scaffold(
 ) -> FixedArray[Byte] raise @common.FbrError {
   let reader = BrotliBitReader::new(data, 0, data.length())
   let window_bits = brotli_decode_window_bits(reader)
-  brotli_validate_window_bits(window_bits)
+  @brotli.brotli_validate_window_bits(window_bits)
   let output = BrotliOutputBuilder::new(opts, input_len=data.length())
   let state = BrotliDecoderState::new_with_window_bits(window_bits)
   while true {
@@ -421,10 +400,8 @@ fn brotli_validate_unbrotli_options(
 ///|
 /// Decompress a Brotli stream.
 ///
-/// This public entry point enforces fzip's input and output caps and returns a
-/// freshly trimmed output buffer. The RFC 7932 decoder is being filled in behind
-/// this API with each intermediate path still reporting unsupported or malformed
-/// Brotli constructs as `@common.FbrError`.
+/// Enforces configured input and output safety limits and returns a freshly
+/// trimmed output buffer (or slices into `opts.out` when supplied).
 pub fn unbrotli_sync(
   data : FixedArray[Byte],
   opts~ : UnbrotliOptions = UnbrotliOptions::default(),
@@ -438,4 +415,17 @@ pub fn unbrotli_sync(
     raise @common.fbr_err(InvalidZipData, msg="output exceeds max_output_size")
   }
   out
+}
+
+///|
+/// Decompress a Brotli-compressed `BytesView` into an immutable `Bytes` value.
+pub fn unbrotli_bytes(
+  data : BytesView,
+  opts~ : UnbrotliOptions = UnbrotliOptions::default(),
+) -> Bytes raise @common.FbrError {
+  brotli_validate_unbrotli_options(opts)
+  if data.length() > opts.max_input_size {
+    raise @common.fbr_err(InvalidZipData, msg="input exceeds max_input_size")
+  }
+  Bytes::from_array(unbrotli_sync(data.to_fixedarray(), opts~))
 }

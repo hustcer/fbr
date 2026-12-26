@@ -13,19 +13,3 @@ pub fn call_handler(
 ) -> Unit {
   (h.0)(data, final_)
 }
-
-///|
-pub fn concat_chunks(chunks : Array[FixedArray[Byte]]) -> FixedArray[Byte] {
-  let mut total = 0
-  for i in 0..<chunks.length() {
-    total += chunks[i].length()
-  }
-  let data = FixedArray::make(total, b'\x00')
-  let mut offset = 0
-  for i in 0..<chunks.length() {
-    let c = chunks[i]
-    c.blit_to(data, len=c.length(), src_offset=0, dst_offset=offset)
-    offset += c.length()
-  }
-  data
-}

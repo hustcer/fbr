@@ -1228,8 +1228,8 @@ fn brotli_reference_command_prefix_for_mode(
   copy_length : Int32,
   mode : Int32,
 ) -> BrotliCommandPrefix raise FbrError {
-  for symbol in 0..<@common.brotli_num_command_symbols {
-    let info = @common.brotli_command_info(symbol)
+  for symbol in 0..<@brotli.brotli_num_command_symbols {
+    let info = @brotli.brotli_build_command_info(symbol)
     let distance_ok = if mode == 2 {
       true
     } else if mode == 1 {
@@ -1287,19 +1287,19 @@ fn assert_command_prefix_matches_reference(
 
 ///|
 test "brotli encoder command prefix table matches reference scan" {
-  for insert_code in 0..<@common.brotli_insert_length_extra_bits.length() {
-    let insert_offset = @common.brotli_prefix_offset(
-      @common.brotli_insert_length_extra_bits, insert_code, 0,
+  for insert_code in 0..<@brotli.brotli_insert_length_extra_bits.length() {
+    let insert_offset = @brotli.brotli_prefix_offset(
+      @brotli.brotli_insert_length_extra_bits, insert_code, 0,
     )
     let insert_last = insert_offset +
-      (1 << @common.brotli_insert_length_extra_bits[insert_code]) -
+      (1 << @brotli.brotli_insert_length_extra_bits[insert_code]) -
       1
-    for copy_code in 0..<@common.brotli_copy_length_extra_bits.length() {
-      let copy_offset = @common.brotli_prefix_offset(
-        @common.brotli_copy_length_extra_bits, copy_code, 2,
+    for copy_code in 0..<@brotli.brotli_copy_length_extra_bits.length() {
+      let copy_offset = @brotli.brotli_prefix_offset(
+        @brotli.brotli_copy_length_extra_bits, copy_code, 2,
       )
       let copy_last = copy_offset +
-        (1 << @common.brotli_copy_length_extra_bits[copy_code]) -
+        (1 << @brotli.brotli_copy_length_extra_bits[copy_code]) -
         1
       for mode in 0..<=2 {
         assert_command_prefix_matches_reference(
@@ -1316,11 +1316,11 @@ test "brotli encoder command prefix table matches reference scan" {
 ///|
 test "brotli encoder maps distance prefixes by range boundary" {
   for
-    code in @common.brotli_num_distance_short_codes..<@common.brotli_distance_alphabet_size(
+    code in @brotli.brotli_num_distance_short_codes..<@brotli.brotli_distance_alphabet_size(
       0, 0, 24,
     ) {
-    let extra_bits = @common.brotli_distance_extra_bits(code, 0, 0)
-    let offset = @common.brotli_distance_offset(code, 0, 0)
+    let extra_bits = @brotli.brotli_distance_extra_bits(code, 0, 0)
+    let offset = @brotli.brotli_distance_offset(code, 0, 0)
     let first = brotli_distance_prefix_for_distance(offset)
     assert_eq(first.symbol, code)
     assert_eq(first.insert_extra_bits, extra_bits)
@@ -2551,19 +2551,19 @@ test "estimated candidate pickers handle option cases, winner selection, and tie
 ///|
 test "h_tree handles 350, 513, and 704 active Brotli command symbols without overflow" {
   for active in [350, 513, 704] {
-    let freqs = FixedArray::make(@common.brotli_num_command_symbols, 0)
+    let freqs = FixedArray::make(@brotli.brotli_num_command_symbols, 0)
     for i in 0..<active {
       freqs[i] = i % 17 + 1
     }
     let (lengths, max_bits) = h_tree(
-      freqs, @common.brotli_huffman_max_code_length,
+      freqs, @brotli.brotli_huffman_max_code_length,
     )
     assert_eq(lengths.length(), active)
     assert_true(
-      max_bits > 0 && max_bits <= @common.brotli_huffman_max_code_length,
+      max_bits > 0 && max_bits <= @brotli.brotli_huffman_max_code_length,
     )
     // Verify Kraft sum == 1 and decoder table builds cleanly.
-    let table = @common.brotli_build_huffman_table(lengths, active, 8)
+    let table = @brotli.brotli_build_huffman_table(lengths, active, 8)
     assert_true(table.length() >= 256)
   }
 }
@@ -2576,14 +2576,14 @@ test "brotli_make_huffman_spec supports 513..=704 unique command symbols" {
       symbols[i] = i
     }
     let spec = brotli_make_huffman_spec(
-      symbols, count, @common.brotli_num_command_symbols, @common.brotli_num_command_symbols,
+      symbols, count, @brotli.brotli_num_command_symbols, @brotli.brotli_num_command_symbols,
     )
     assert_eq(spec.count, count)
     assert_false(spec.simple)
     // Verify the generated lengths form an exact Kraft-sum-1 canonical tree.
-    let table = @common.brotli_build_huffman_table(
+    let table = @brotli.brotli_build_huffman_table(
       spec.code_lengths,
-      @common.brotli_num_command_symbols,
+      @brotli.brotli_num_command_symbols,
       8,
     )
     assert_true(table.length() >= 256)

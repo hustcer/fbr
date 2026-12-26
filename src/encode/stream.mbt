@@ -92,7 +92,7 @@ pub fn BrotliStream::push(
     if chunk.length() > 0 {
       self.chunks.push(chunk)
     }
-    let combined = @common.concat_chunks(self.chunks)
+    let combined = @brotli.concat_chunks(self.chunks)
     self.chunks = []
     combined
   }

@@ -7,18 +7,22 @@ import {
 }
 
 // Values
+pub fn unbrotli_bytes(BytesView, opts? : UnbrotliOptions) -> Bytes raise @common.FbrError
+
 pub fn unbrotli_sync(FixedArray[Byte], opts? : UnbrotliOptions) -> FixedArray[Byte] raise @common.FbrError
 
 // Errors
 
 // Types and methods
-#derive(@debug.Debug)
+#derive(Eq, @debug.Debug)
 pub(all) struct UnbrotliOptions {
   out : FixedArray[Byte]?
   max_output_size : Int32
   max_input_size : Int32
 }
 pub fn UnbrotliOptions::default() -> Self
+pub fn UnbrotliOptions::equal(Self, Self) -> Bool
+pub fn UnbrotliOptions::not_equal(Self, Self) -> Bool
 pub fn UnbrotliOptions::to_repr(Self) -> @debug.Repr
 
 pub(all) struct UnbrotliStream {

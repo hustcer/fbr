@@ -50,5 +50,15 @@ fn str_to_u8(s : String, latin1~ : Bool = false) -> FixedArray[Byte] {
     }
     i += 1
   }
-  @common.trim_buf(ar, ai)
+  @brotli.trim_buf(ar, ai)
+}
+
+///|
+fn brotli_utf8_context_tree8(context : Int32) -> Int32 {
+  brotli_utf8_context_lut8[context].to_int()
+}
+
+///|
+fn brotli_utf8_context_tree16(context : Int32) -> Int32 {
+  brotli_utf8_context_lut16[context].to_int()
 }

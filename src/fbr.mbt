@@ -47,9 +47,25 @@ pub fn unbrotli_sync(
 }
 
 ///|
+pub fn unbrotli_bytes(
+  data : BytesView,
+  opts~ : @decode.UnbrotliOptions = @decode.UnbrotliOptions::default(),
+) -> Bytes raise @common.FbrError {
+  @decode.unbrotli_bytes(data, opts~)
+}
+
+///|
 pub fn brotli_sync(
   data : FixedArray[Byte],
   opts~ : @encode.BrotliOptions = @encode.BrotliOptions::default(),
 ) -> FixedArray[Byte] raise @common.FbrError {
   @encode.brotli_sync(data, opts~)
+}
+
+///|
+pub fn brotli_bytes(
+  data : BytesView,
+  opts~ : @encode.BrotliOptions = @encode.BrotliOptions::default(),
+) -> Bytes raise @common.FbrError {
+  @encode.brotli_bytes(data, opts~)
 }

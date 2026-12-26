@@ -31,18 +31,18 @@ fn brotli_read_block_switch_header(
       num_types,
       type_tree: None,
       length_tree: None,
-      first_length: @common.brotli_block_size_cap,
+      first_length: @brotli.brotli_block_size_cap,
     }
   }
   let type_tree = brotli_read_huffman_code(
     reader,
     num_types + 2,
     num_types + 2,
-    @common.brotli_huffman_table_bits,
+    @brotli.brotli_huffman_table_bits,
   )
   let length_tree = brotli_read_huffman_code(
-    reader, @common.brotli_num_block_length_symbols, @common.brotli_num_block_length_symbols,
-    @common.brotli_huffman_table_bits,
+    reader, @brotli.brotli_num_block_length_symbols, @brotli.brotli_num_block_length_symbols,
+    @brotli.brotli_huffman_table_bits,
   )
   {
     num_types,
@@ -77,35 +77,35 @@ fn brotli_read_compressed_metablock_header(
   let context_modes = brotli_read_context_modes(reader, literal_block.num_types)
   let literal_context_map = brotli_read_context_map(
     reader,
-    literal_block.num_types << @common.brotli_literal_context_bits,
+    literal_block.num_types << @brotli.brotli_literal_context_bits,
   )
   let distance_context_map = brotli_read_context_map(
     reader,
-    distance_block.num_types << @common.brotli_distance_context_bits,
+    distance_block.num_types << @brotli.brotli_distance_context_bits,
   )
-  let distance_alphabet_size = @common.brotli_distance_alphabet_size(
-    distance_postfix_bits, num_direct_distance_codes, @common.brotli_max_distance_bits,
+  let distance_alphabet_size = @brotli.brotli_distance_alphabet_size(
+    distance_postfix_bits, num_direct_distance_codes, @brotli.brotli_max_distance_bits,
   )
   let literal_trees = brotli_read_huffman_tree_group(
     reader,
-    @common.brotli_num_literal_symbols,
-    @common.brotli_num_literal_symbols,
+    @brotli.brotli_num_literal_symbols,
+    @brotli.brotli_num_literal_symbols,
     literal_context_map.num_trees,
-    @common.brotli_huffman_table_bits,
+    @brotli.brotli_huffman_table_bits,
   )
   let command_trees = brotli_read_huffman_tree_group(
     reader,
-    @common.brotli_num_command_symbols,
-    @common.brotli_num_command_symbols,
+    @brotli.brotli_num_command_symbols,
+    @brotli.brotli_num_command_symbols,
     command_block.num_types,
-    @common.brotli_huffman_table_bits,
+    @brotli.brotli_huffman_table_bits,
   )
   let distance_trees = brotli_read_huffman_tree_group(
     reader,
     distance_alphabet_size,
     distance_alphabet_size,
     distance_context_map.num_trees,
-    @common.brotli_huffman_table_bits,
+    @brotli.brotli_huffman_table_bits,
   )
   {
     literal_block,

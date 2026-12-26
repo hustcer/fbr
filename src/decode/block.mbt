@@ -27,16 +27,16 @@ fn brotli_read_block_length(
   table : FixedArray[Int32],
 ) -> Int32 raise @common.FbrError {
   let code = brotli_read_symbol(
-    reader, table, @common.brotli_huffman_table_bits,
+    reader, table, @brotli.brotli_huffman_table_bits,
   )
-  if code < 0 || code >= @common.brotli_num_block_length_symbols {
+  if code < 0 || code >= @brotli.brotli_num_block_length_symbols {
     raise @common.fbr_err(
       BrotliInvalidMetablock,
       msg="invalid Brotli block length code",
     )
   }
-  let extra_bits = @common.brotli_block_length_extra_bits[code]
-  @common.brotli_block_length_bases[code] +
+  let extra_bits = @brotli.brotli_block_length_extra_bits[code]
+  @brotli.brotli_block_length_bases[code] +
   reader.take_bits(extra_bits).reinterpret_as_int()
 }
 
@@ -72,6 +72,17 @@ fn BrotliBlockTracker::new_with_length(
     previous_type_2: 1,
     previous_type_1: 0,
     remaining: initial_length,
+  }
+}
+
+///|
+fn BrotliBlockTracker::clone(self : BrotliBlockTracker) -> BrotliBlockTracker {
+  {
+    num_types: self.num_types,
+    current_type: self.current_type,
+    previous_type_2: self.previous_type_2,
+    previous_type_1: self.previous_type_1,
+    remaining: self.remaining,
   }
 }
 
@@ -130,7 +141,7 @@ fn BrotliBlockTracker::ensure_ready(
   }
   if header.num_types == 1 {
     self.current_type = 0
-    self.remaining = @common.brotli_block_size_cap
+    self.remaining = @brotli.brotli_block_size_cap
     return
   }
   guard header.type_tree is Some(type_tree) else {
@@ -146,7 +157,7 @@ fn BrotliBlockTracker::ensure_ready(
     )
   }
   let type_code = brotli_read_symbol(
-    reader, type_tree, @common.brotli_huffman_table_bits,
+    reader, type_tree, @brotli.brotli_huffman_table_bits,
   )
   let length = brotli_read_block_length(reader, length_tree)
   self.switch_with_code(type_code, length)

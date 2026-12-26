@@ -28,16 +28,18 @@ pub fn brotli_transform_count() -> Int32 {
 }
 
 ///|
-pub fn brotli_transform_string_offset(id : Int32) -> Int32 raise FbrError {
+pub fn brotli_transform_string_offset(
+  id : Int32,
+) -> Int32 raise @common.FbrError {
   if id < 0 || id >= brotli_transform_prefix_suffix_map.length() {
-    raise fbr_err(
+    raise @common.fbr_err(
       BrotliInvalidTransform,
       msg="Brotli transform string id out of range",
     )
   }
-  let offset = brotli_transform_prefix_suffix_map[id]
+  let offset = brotli_transform_prefix_suffix_map[id].to_int()
   if offset < 0 || offset >= brotli_transform_prefix_suffix.length() {
-    raise fbr_err(
+    raise @common.fbr_err(
       BrotliInvalidTransform,
       msg="Brotli transform string out of range",
     )
@@ -46,7 +48,9 @@ pub fn brotli_transform_string_offset(id : Int32) -> Int32 raise FbrError {
 }
 
 ///|
-pub fn brotli_transform_string_length(id : Int32) -> Int32 raise FbrError {
+pub fn brotli_transform_string_length(
+  id : Int32,
+) -> Int32 raise @common.FbrError {
   brotli_transform_prefix_suffix[brotli_transform_string_offset(id)].to_int()
 }
 
@@ -106,5 +110,3 @@ pub fn brotli_uppercase_all(
     index += step
   }
 }
-
-///|

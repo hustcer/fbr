@@ -8,6 +8,8 @@ import {
 }
 
 // Values
+pub fn brotli_bytes(BytesView, opts? : @encode.BrotliOptions) -> Bytes raise @common.FbrError
+
 pub fn brotli_sync(FixedArray[Byte], opts? : @encode.BrotliOptions) -> FixedArray[Byte] raise @common.FbrError
 
 pub let default_max_input_size : Int32
@@ -17,6 +19,8 @@ pub let default_max_output_size : Int32
 pub fn fbr_err(@common.FbrErrorCode, msg? : String) -> @common.FbrError
 
 pub fn fbr_error_code_to_int(@common.FbrErrorCode) -> Int32
+
+pub fn unbrotli_bytes(BytesView, opts? : @decode.UnbrotliOptions) -> Bytes raise @common.FbrError
 
 pub fn unbrotli_sync(FixedArray[Byte], opts? : @decode.UnbrotliOptions) -> FixedArray[Byte] raise @common.FbrError
 

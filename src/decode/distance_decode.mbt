@@ -1,13 +1,13 @@
 ///|
 fn brotli_take_short_code_validated(
-  distance_ring : @common.BrotliDistanceRing,
+  distance_ring : @brotli.BrotliDistanceRing,
   code : Int32,
 ) -> Int32 raise @common.FbrError {
   distance_ring.last_distance_context = 0
   if code <= 3 {
     let offset = code - 3
     let distance_context = 1 >> code
-    let distance = distance_ring.distances[@common.brotli_distance_ring_slot(
+    let distance = distance_ring.distances[@brotli.brotli_distance_ring_slot(
         distance_ring.index - offset,
       )]
     distance_ring.index -= distance_context
@@ -22,7 +22,7 @@ fn brotli_take_short_code_validated(
     index_delta = 2
   }
   let delta = ((0x605142 >> (4 * base)) & 0xf) - 3
-  let distance = distance_ring.distances[@common.brotli_distance_ring_slot(
+  let distance = distance_ring.distances[@brotli.brotli_distance_ring_slot(
       distance_ring.index + index_delta,
     )] +
     delta
@@ -39,21 +39,21 @@ fn brotli_take_short_code_validated(
 fn brotli_read_distance(
   reader : BrotliBitReader,
   distance_tree : FixedArray[Int32],
-  distance_ring : @common.BrotliDistanceRing,
+  distance_ring : @brotli.BrotliDistanceRing,
   npostfix : Int32,
   ndirect : Int32,
 ) -> Int32 raise @common.FbrError {
   let code = brotli_read_symbol(
-    reader, distance_tree, @common.brotli_huffman_table_bits,
+    reader, distance_tree, @brotli.brotli_huffman_table_bits,
   )
-  if code < @common.brotli_num_distance_short_codes {
+  if code < @brotli.brotli_num_distance_short_codes {
     return brotli_take_short_code_validated(distance_ring, code)
   }
-  let direct_limit = @common.brotli_num_distance_short_codes + ndirect
+  let direct_limit = @brotli.brotli_num_distance_short_codes + ndirect
   if code < direct_limit {
-    return code - @common.brotli_num_distance_short_codes + 1
+    return code - @brotli.brotli_num_distance_short_codes + 1
   }
-  let xcode = code - ndirect - @common.brotli_num_distance_short_codes
+  let xcode = code - ndirect - @brotli.brotli_num_distance_short_codes
   let extra_bits = 1 + (xcode >> (npostfix + 1))
   let half = (xcode >> npostfix) & 1
   let postfix = xcode & ((1 << npostfix) - 1)
