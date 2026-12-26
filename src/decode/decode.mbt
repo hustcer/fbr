@@ -186,22 +186,6 @@ fn BrotliOutputBuilder::finish(self : BrotliOutputBuilder) -> FixedArray[Byte] {
 }
 
 ///|
-fn BrotliOutputBuilder::clone(
-  self : BrotliOutputBuilder,
-) -> BrotliOutputBuilder {
-  let buf = FixedArray::make(self.buf.length(), b'\x00')
-  if self.len > 0 {
-    self.buf.blit_to(buf, len=self.len, src_offset=0, dst_offset=0)
-  }
-  {
-    buf,
-    len: self.len,
-    fixed: self.fixed,
-    max_output_size: self.max_output_size,
-  }
-}
-
-///|
 fn BrotliOutputBuilder::copy_from_distance(
   self : BrotliOutputBuilder,
   distance : Int32,

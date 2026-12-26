@@ -8,6 +8,7 @@ pub(all) struct UnbrotliStream {
   mut ondata : @common.FbrStreamHandler?
   priv opts : UnbrotliOptions
   priv mut input : FixedArray[Byte]
+  priv mut input_len : Int32
   priv mut input_seen : Int32
   priv mut reader : BrotliBitReader?
   priv mut output : BrotliOutputBuilder
@@ -33,6 +34,7 @@ pub fn UnbrotliStream::new(
     ondata: None,
     opts: stream_opts,
     input: FixedArray::make(0, b'\x00'),
+    input_len: 0,
     input_seen: 0,
     reader: None,
     output: BrotliOutputBuilder::new(stream_opts),
@@ -57,6 +59,7 @@ pub fn UnbrotliStream::set_ondata(
 ///|
 fn UnbrotliStream::release_buffers(self : UnbrotliStream) -> Unit {
   self.input = FixedArray::make(0, b'\x00')
+  self.input_len = 0
   self.reader = None
   self.state = None
   self.output = BrotliOutputBuilder::new({
@@ -112,27 +115,35 @@ fn UnbrotliStream::append_input(
   self : UnbrotliStream,
   chunk : FixedArray[Byte],
 ) -> Unit {
-  if chunk.length() == 0 {
+  let add = chunk.length()
+  if add == 0 {
     return
   }
-  let combined = FixedArray::make(self.input.length() + chunk.length(), b'\x00')
-  if self.input.length() > 0 {
-    self.input.blit_to(
-      combined,
-      len=self.input.length(),
-      src_offset=0,
-      dst_offset=0,
-    )
+  let needed = self.input_len + add
+  if needed > self.input.length() {
+    let max_cap = @common.max_int_val()
+    let mut capacity = self.input.length()
+    if capacity < 64 {
+      capacity = 64
+    }
+    while capacity < needed {
+      if capacity > max_cap / 2 {
+        capacity = needed
+        break
+      }
+      capacity *= 2
+    }
+    let grown = FixedArray::make(capacity, b'\x00')
+    if self.input_len > 0 {
+      self.input.blit_to(grown, len=self.input_len, src_offset=0, dst_offset=0)
+    }
+    self.input = grown
   }
-  chunk.blit_to(
-    combined,
-    len=chunk.length(),
-    src_offset=0,
-    dst_offset=self.input.length(),
-  )
-  self.input = combined
+  chunk.blit_to(self.input, len=add, src_offset=0, dst_offset=self.input_len)
+  self.input_len = needed
   match self.reader {
-    Some(reader) => self.reader = Some(reader.with_buffer(self.input))
+    Some(reader) =>
+      self.reader = Some(reader.with_buffer(self.input, self.input_len))
     None => ()
   }
 }
@@ -143,7 +154,7 @@ fn UnbrotliStream::process_available(
   final_ : Bool,
 ) -> Unit raise @common.FbrError {
   if !self.header_read {
-    let reader = BrotliBitReader::new(self.input, 0, self.input.length())
+    let reader = BrotliBitReader::new(self.input, 0, self.input_len)
     try brotli_decode_window_bits(reader) catch {
       FbrError(code=UnexpectedEOF, ..) =>
         if final_ {
@@ -166,23 +177,31 @@ fn UnbrotliStream::process_available(
     guard self.reader is Some(reader) else { return }
     guard self.state is Some(state) else { return }
     let trial_reader = reader.clone()
-    let trial_output = self.output.clone()
     let trial_state = state.clone()
+    // `brotli_decode_next_metablock` only appends bytes at `self.output.len..`
+    // and never mutates bytes below `saved_output_len`, so rolling back an
+    // incomplete meta-block only needs to restore `self.output.len` in O(1)
+    // rather than cloning the entire cumulative output buffer.
+    let saved_output_len = self.output.len
     try
-      brotli_decode_next_metablock(trial_reader, trial_output, trial_state)
+      brotli_decode_next_metablock(trial_reader, self.output, trial_state)
     catch {
-      FbrError(code=UnexpectedEOF, ..) =>
+      FbrError(code=UnexpectedEOF, ..) => {
+        self.output.len = saved_output_len
         if final_ {
           raise @common.fbr_err(UnexpectedEOF)
         } else {
           return
         }
-      e => raise e
+      }
+      e => {
+        self.output.len = saved_output_len
+        raise e
+      }
     } noraise {
       done => {
-        let produced = trial_output.len > self.emitted_len
+        let produced = self.output.len > self.emitted_len
         self.reader = Some(trial_reader)
-        self.output = trial_output
         self.state = Some(trial_state)
         let pending_chunk = self.take_new_output()
         if done {
@@ -248,27 +267,48 @@ fn UnbrotliStream::emit_empty_final(self : UnbrotliStream) -> Unit {
 }
 
 ///|
+let unbrotli_stream_compact_threshold : Int32 = 65536
+
+///|
 fn UnbrotliStream::compact_input(self : UnbrotliStream) -> Unit {
   guard self.reader is Some(reader) else { return }
   if reader.byte_pos == 0 ||
-    (reader.byte_pos < self.input.length() / 2 && reader.byte_pos < 65536) {
+    (
+      reader.byte_pos < self.input_len / 2 &&
+      reader.byte_pos < unbrotli_stream_compact_threshold
+    ) {
     return
   }
-  let remaining = self.input.length() - reader.byte_pos
-  let compacted = FixedArray::make(remaining, b'\x00')
-  if remaining > 0 {
+  let remaining = self.input_len - reader.byte_pos
+  if remaining == 0 {
+    if self.input.length() > unbrotli_stream_compact_threshold {
+      self.input = FixedArray::make(0, b'\x00')
+    }
+    self.input_len = 0
+  } else if self.input.length() > unbrotli_stream_compact_threshold &&
+    remaining <= self.input.length() / 4 {
+    let shrunk = FixedArray::make(remaining, b'\x00')
     self.input.blit_to(
-      compacted,
+      shrunk,
       len=remaining,
       src_offset=reader.byte_pos,
       dst_offset=0,
     )
+    self.input = shrunk
+    self.input_len = remaining
+  } else {
+    self.input.blit_to(
+      self.input,
+      len=remaining,
+      src_offset=reader.byte_pos,
+      dst_offset=0,
+    )
+    self.input_len = remaining
   }
-  self.input = compacted
   // Rebase the reader onto the compacted buffer (consumed bytes dropped, so
   // byte_pos restarts at 0) while preserving the partially-filled bit
   // accumulator, whose bits came from the bytes we just discarded.
-  let rebased = BrotliBitReader::new(self.input, 0, self.input.length())
+  let rebased = BrotliBitReader::new(self.input, 0, self.input_len)
   rebased.bit_buf = reader.bit_buf
   rebased.bits_avail = reader.bits_avail
   self.reader = Some(rebased)

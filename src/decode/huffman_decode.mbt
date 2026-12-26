@@ -231,17 +231,18 @@ fn brotli_read_symbol(
   // shifts so the hot path never makes a call (the C backend at -O0 would not
   // inline a helper). `>> 16` recovers the value; `<< 16 >> 16` sign-extends
   // the length so the `-1` empty sentinel stays negative.
-  let entry0 = table[0]
-  if (entry0 & 0xffff) == 0 {
-    // Single-symbol table: length 0, value in the high bits.
-    return entry0 >> 16
-  }
-  // Inlined fast path: refill up to root_bits, tolerating running short at
-  // end of stream when an existing prefix can still resolve a short Huffman
-  // code in the root table.
+  //
+  // Single-symbol tables fill every root slot with `(bits = 0, symbol)`, so
+  // the normal root lookup already decodes them consuming 0 bits whenever any
+  // bit is buffered. Checking `table[0]` only on the rare 0-bit EOF path
+  // removes a load and branch from every symbol on the hot path.
   if reader.bits_avail < root_bits {
     reader.refill_available(root_bits)
     if reader.bits_avail == 0 {
+      let entry0 = table[0]
+      if (entry0 & 0xffff) == 0 {
+        return entry0 >> 16
+      }
       raise @common.fbr_err(
         UnexpectedEOF,
         msg="brotli input ended during Huffman code",

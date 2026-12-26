@@ -76,7 +76,7 @@ pub let brotli_insert_length_extra_bits : FixedArray[Int32]
 
 pub let brotli_literal_context_bits : Int32
 
-pub fn brotli_literal_context_id(Int32, Int32, Int32) -> Int32 raise FbrError
+pub fn brotli_literal_context_id(Int32, Int32, Int32) -> Int32
 
 pub fn brotli_log2_floor_plus_one(Int32) -> Int32
 
@@ -167,8 +167,6 @@ pub fn fbr_err(FbrErrorCode, msg? : String) -> FbrError
 pub fn fbr_error_code_to_int(FbrErrorCode) -> Int32
 
 pub fn max_int_val() -> Int32
-
-pub let rev : FixedArray[Int32]
 
 pub fn shft(Int32) -> Int32
 

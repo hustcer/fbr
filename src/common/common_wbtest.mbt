@@ -399,3 +399,40 @@ test "brotli_build_simple_huffman_table validates root_bits and symbol counts" {
     "expected short symbols array error",
   )
 }
+
+///|
+test "brotli_reverse_bits matches bit-by-bit reversal across all lengths without table" {
+  assert_eq(brotli_reverse_bits(0x5555, 0), 0)
+  assert_eq(brotli_reverse_bits(-1, 8), 0xff)
+  assert_eq(brotli_reverse_bits(0x1_0001, 15), 0x4000)
+  for len in 1..<=15 {
+    // Test every single-bit position to verify low and high bit swaps.
+    for b in 0..<len {
+      assert_eq(brotli_reverse_bits(1 << b, len), 1 << (len - 1 - b))
+    }
+    let limit = 1 << len
+    let step = if limit > 64 { (limit / 64) | 1 } else { 1 }
+    let mut code = 0
+    while code < limit {
+      let mut expected = 0
+      for b in 0..<len {
+        if ((code >> b) & 1) != 0 {
+          expected = expected | (1 << (len - 1 - b))
+        }
+      }
+      assert_eq(brotli_reverse_bits(code, len), expected)
+      code += step
+    }
+  }
+}
+
+///|
+test "brotli_literal_context_id is total and non-raising across modes" {
+  assert_eq(brotli_literal_context_id(0, 0x41, 0), 1)
+  assert_eq(brotli_literal_context_id(1, 0xff, 0), 63)
+  assert_eq(brotli_literal_context_id(2, 65, 32), 48)
+  assert_eq(brotli_literal_context_id(3, 255, 128), 60)
+  // Modes mask with `& 3` without raising.
+  assert_eq(brotli_literal_context_id(4, 0x41, 0), 1)
+  assert_eq(brotli_literal_context_id(-1, 255, 128), 60)
+}

@@ -28,8 +28,19 @@ pub fn brotli_huffman_code_value(code : Int32) -> Int32 {
 pub let brotli_huffman_code_empty : Int32 = brotli_huffman_code(-1, 0)
 
 ///|
+/// Reverse the low `len` bits (`1..=15`) of `code` using inline SWAR bit swaps,
+/// avoiding a 128 KiB startup lookup table.
 pub fn brotli_reverse_bits(code : Int32, len : Int32) -> Int32 {
-  rev[code] >> (15 - len)
+  if len <= 0 {
+    return 0
+  }
+  let mut x = code.reinterpret_as_uint() & 0x7fffU
+  x = ((x & 0xAAAAU) >> 1) | ((x & 0x5555U) << 1)
+  x = ((x & 0xCCCCU) >> 2) | ((x & 0x3333U) << 2)
+  x = ((x & 0xF0F0U) >> 4) | ((x & 0x0F0FU) << 4)
+  let reversed15 = (((x & 0xFF00U) >> 8) | ((x & 0x00FFU) << 8)) >> 1
+  let shift = if len >= 15 { 0 } else { 15 - len }
+  (reversed15 >> shift).reinterpret_as_int()
 }
 
 ///|

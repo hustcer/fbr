@@ -1877,3 +1877,24 @@ test "unbrotli_sync rejects negative max_input_size and max_output_size" {
     InvalidZipData,
   )
 }
+
+///|
+test "brotli_read_symbol decodes single-symbol tables across buffered, partial, and 0-bit EOF" {
+  let table = @common.brotli_build_simple_huffman_table([42], 0, 8)
+  // Buffered bits (>= root_bits): consumes 0 bits.
+  let r_buf = BrotliBitReader::new([0xaa, 0xbb], 0, 2)
+  ignore(r_buf.peek_bits(8))
+  let avail_before = r_buf.bits_avail
+  assert_eq(brotli_read_symbol(r_buf, table, 8), 42)
+  assert_eq(r_buf.bits_avail, avail_before)
+  // Partial tail bits (0 < bits_avail < root_bits): consumes 0 bits.
+  let r_tail = BrotliBitReader::new([0x55], 0, 1)
+  ignore(r_tail.take_bits(5))
+  assert_eq(r_tail.bits_avail, 3)
+  assert_eq(brotli_read_symbol(r_tail, table, 8), 42)
+  assert_eq(r_tail.bits_avail, 3)
+  // Exact 0-bit EOF (no bytes left): still returns the single symbol.
+  let r_eof = BrotliBitReader::new([], 0, 0)
+  assert_eq(brotli_read_symbol(r_eof, table, 8), 42)
+  assert_eq(r_eof.bits_avail, 0)
+}

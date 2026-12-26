@@ -1177,7 +1177,7 @@ fn brotli_command_literal_utf8_context_tree(
   position : Int32,
   initial_previous_byte_1 : Int32,
   initial_previous_byte_2 : Int32,
-) -> Int32 raise @common.FbrError {
+) -> Int32 {
   let previous_byte_1 = if position > 0 {
     data[position - 1].to_int()
   } else {
@@ -1201,7 +1201,7 @@ fn brotli_command_literal_utf8_context_tree4(
   position : Int32,
   initial_previous_byte_1 : Int32,
   initial_previous_byte_2 : Int32,
-) -> Int32 raise @common.FbrError {
+) -> Int32 {
   let previous_byte_1 = if position > 0 {
     data[position - 1].to_int()
   } else {
@@ -1225,7 +1225,7 @@ fn brotli_command_literal_utf8_context_tree8(
   position : Int32,
   initial_previous_byte_1 : Int32,
   initial_previous_byte_2 : Int32,
-) -> Int32 raise @common.FbrError {
+) -> Int32 {
   let previous_byte_1 = if position > 0 {
     data[position - 1].to_int()
   } else {
@@ -1249,7 +1249,7 @@ fn brotli_command_literal_utf8_context_tree16(
   position : Int32,
   initial_previous_byte_1 : Int32,
   initial_previous_byte_2 : Int32,
-) -> Int32 raise @common.FbrError {
+) -> Int32 {
   let previous_byte_1 = if position > 0 {
     data[position - 1].to_int()
   } else {
@@ -1273,14 +1273,12 @@ fn brotli_collect_command_literals_and_frequencies_by_utf8_context16(
   commands : Array[BrotliEncodeCommand],
   initial_previous_byte_1 : Int32,
   initial_previous_byte_2 : Int32,
-) -> (Array[BrotliLiteralSet], Array[FixedArray[Int32]])? raise @common.FbrError {
+) -> (Array[BrotliLiteralSet], Array[FixedArray[Int32]])? {
   let symbols : Array[FixedArray[Int32]] = []
-  let seen : Array[FixedArray[Bool]] = []
   let counts = FixedArray::make(16, 0)
   let frequencies : Array[FixedArray[Int32]] = []
   for _ in 0..<16 {
     symbols.push(FixedArray::make(@common.brotli_num_literal_symbols, 0))
-    seen.push(FixedArray::make(@common.brotli_num_literal_symbols, false))
     frequencies.push(FixedArray::make(@common.brotli_num_literal_symbols, 0))
   }
   for i in 0..<commands.length() {
@@ -1291,12 +1289,12 @@ fn brotli_collect_command_literals_and_frequencies_by_utf8_context16(
         data, position, initial_previous_byte_1, initial_previous_byte_2,
       )
       let literal = data[position].to_int()
-      if !seen[tree][literal] {
-        seen[tree][literal] = true
-        symbols[tree][counts[tree]] = literal
-        counts[tree] += 1
-      }
-      frequencies[tree][literal] += 1
+      counts[tree] = brotli_record_symbol(
+        symbols[tree],
+        frequencies[tree],
+        counts[tree],
+        literal,
+      )
     }
   }
   let literal_sets : Array[BrotliLiteralSet] = []
@@ -1315,15 +1313,13 @@ fn brotli_collect_command_literals_and_frequencies_by_utf8_context8(
   commands : Array[BrotliEncodeCommand],
   initial_previous_byte_1 : Int32,
   initial_previous_byte_2 : Int32,
-) -> (Array[BrotliLiteralSet], Array[FixedArray[Int32]], FixedArray[Byte])? raise @common.FbrError {
+) -> (Array[BrotliLiteralSet], Array[FixedArray[Int32]], FixedArray[Byte])? {
   let symbols : Array[FixedArray[Int32]] = []
-  let seen : Array[FixedArray[Bool]] = []
   let counts = FixedArray::make(8, 0)
   let frequencies : Array[FixedArray[Int32]] = []
   let literal_trees = FixedArray::make(data.length(), b'\xff')
   for _ in 0..<8 {
     symbols.push(FixedArray::make(@common.brotli_num_literal_symbols, 0))
-    seen.push(FixedArray::make(@common.brotli_num_literal_symbols, false))
     frequencies.push(FixedArray::make(@common.brotli_num_literal_symbols, 0))
   }
   for i in 0..<commands.length() {
@@ -1335,12 +1331,12 @@ fn brotli_collect_command_literals_and_frequencies_by_utf8_context8(
       )
       literal_trees[position] = tree.to_byte()
       let literal = data[position].to_int()
-      if !seen[tree][literal] {
-        seen[tree][literal] = true
-        symbols[tree][counts[tree]] = literal
-        counts[tree] += 1
-      }
-      frequencies[tree][literal] += 1
+      counts[tree] = brotli_record_symbol(
+        symbols[tree],
+        frequencies[tree],
+        counts[tree],
+        literal,
+      )
     }
   }
   let literal_sets : Array[BrotliLiteralSet] = []
@@ -1359,14 +1355,12 @@ fn brotli_collect_command_literals_and_frequencies_by_utf8_context4(
   commands : Array[BrotliEncodeCommand],
   initial_previous_byte_1 : Int32,
   initial_previous_byte_2 : Int32,
-) -> (Array[BrotliLiteralSet], Array[FixedArray[Int32]])? raise @common.FbrError {
+) -> (Array[BrotliLiteralSet], Array[FixedArray[Int32]])? {
   let symbols : Array[FixedArray[Int32]] = []
-  let seen : Array[FixedArray[Bool]] = []
   let counts = FixedArray::make(4, 0)
   let frequencies : Array[FixedArray[Int32]] = []
   for _ in 0..<4 {
     symbols.push(FixedArray::make(@common.brotli_num_literal_symbols, 0))
-    seen.push(FixedArray::make(@common.brotli_num_literal_symbols, false))
     frequencies.push(FixedArray::make(@common.brotli_num_literal_symbols, 0))
   }
   for i in 0..<commands.length() {
@@ -1377,12 +1371,12 @@ fn brotli_collect_command_literals_and_frequencies_by_utf8_context4(
         data, position, initial_previous_byte_1, initial_previous_byte_2,
       )
       let literal = data[position].to_int()
-      if !seen[tree][literal] {
-        seen[tree][literal] = true
-        symbols[tree][counts[tree]] = literal
-        counts[tree] += 1
-      }
-      frequencies[tree][literal] += 1
+      counts[tree] = brotli_record_symbol(
+        symbols[tree],
+        frequencies[tree],
+        counts[tree],
+        literal,
+      )
     }
   }
   let literal_sets : Array[BrotliLiteralSet] = []
@@ -1401,14 +1395,12 @@ fn brotli_collect_command_literals_and_frequencies_by_utf8_context(
   commands : Array[BrotliEncodeCommand],
   initial_previous_byte_1 : Int32,
   initial_previous_byte_2 : Int32,
-) -> (Array[BrotliLiteralSet], Array[FixedArray[Int32]])? raise @common.FbrError {
+) -> (Array[BrotliLiteralSet], Array[FixedArray[Int32]])? {
   let symbols : Array[FixedArray[Int32]] = []
-  let seen : Array[FixedArray[Bool]] = []
   let counts = FixedArray::make(2, 0)
   let frequencies : Array[FixedArray[Int32]] = []
   for _ in 0..<2 {
     symbols.push(FixedArray::make(@common.brotli_num_literal_symbols, 0))
-    seen.push(FixedArray::make(@common.brotli_num_literal_symbols, false))
     frequencies.push(FixedArray::make(@common.brotli_num_literal_symbols, 0))
   }
   for i in 0..<commands.length() {
@@ -1419,12 +1411,12 @@ fn brotli_collect_command_literals_and_frequencies_by_utf8_context(
         data, position, initial_previous_byte_1, initial_previous_byte_2,
       )
       let literal = data[position].to_int()
-      if !seen[tree][literal] {
-        seen[tree][literal] = true
-        symbols[tree][counts[tree]] = literal
-        counts[tree] += 1
-      }
-      frequencies[tree][literal] += 1
+      counts[tree] = brotli_record_symbol(
+        symbols[tree],
+        frequencies[tree],
+        counts[tree],
+        literal,
+      )
     }
   }
   let literal_sets : Array[BrotliLiteralSet] = []
@@ -1511,13 +1503,13 @@ fn brotli_split_literal_freq_snapshots(
 }
 
 ///|
-fn brotli_best_command_literal_split_point(
+fn brotli_best_command_literal_split_point_with_saving(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
-) -> Int32 {
+) -> (Int32, Int32) {
   let literal_count = brotli_command_literal_count(commands)
   if literal_count < 2048 {
-    return 0
+    return (0, 0)
   }
   // Try three evenly spaced split points (1/4, 1/2, 3/4); broader candidate
   // sets (eighths) did not pay for themselves on Silesia.
@@ -1541,7 +1533,7 @@ fn brotli_best_command_literal_split_point(
     all_frequencies, @common.brotli_huffman_max_code_length,
   )
   if all_lengths.length() == 0 {
-    return 0
+    return (0, 0)
   }
   let single_bits = clen(all_frequencies, all_lengths)
   let mut best_split = 0
@@ -1566,7 +1558,22 @@ fn brotli_best_command_literal_split_point(
       best_split = split
     }
   }
-  best_split
+  if best_split > 0 {
+    (best_split, best_saving)
+  } else {
+    (0, 0)
+  }
+}
+
+///|
+fn brotli_best_command_literal_split_point(
+  data : FixedArray[Byte],
+  commands : Array[BrotliEncodeCommand],
+) -> Int32 {
+  let (split, _) = brotli_best_command_literal_split_point_with_saving(
+    data, commands,
+  )
+  split
 }
 
 ///|
@@ -1631,11 +1638,11 @@ fn brotli_histogram_payload_bits(frequencies : FixedArray[Int32]) -> Int32 {
 }
 
 ///|
-fn brotli_best_command_block_split_point(
+fn brotli_best_command_block_split_point_with_saving(
   commands : Array[BrotliEncodeCommand],
-) -> Int32 {
+) -> (Int32, Int32) {
   if commands.length() < 64 {
-    return 0
+    return (0, 0)
   }
   let split_points : FixedArray[Int32] = [
     commands.length() / 4,
@@ -1674,7 +1681,11 @@ fn brotli_best_command_block_split_point(
       best_split = split
     }
   }
-  best_split
+  if best_split > 0 {
+    (best_split, best_saving)
+  } else {
+    (0, 0)
+  }
 }
 
 ///|
@@ -1736,12 +1747,12 @@ fn brotli_split_distance_freq_snapshots(
 }
 
 ///|
-fn brotli_best_distance_block_split_point(
+fn brotli_best_distance_block_split_point_with_saving(
   commands : Array[BrotliEncodeCommand],
-) -> Int32 {
+) -> (Int32, Int32) {
   let distance_count = brotli_command_distance_symbol_count(commands)
   if distance_count < 64 {
-    return 0
+    return (0, 0)
   }
   let split_points : FixedArray[Int32] = [
     distance_count / 4,
@@ -1782,7 +1793,11 @@ fn brotli_best_distance_block_split_point(
       best_split = split
     }
   }
-  best_split
+  if best_split > 0 {
+    (best_split, best_saving)
+  } else {
+    (0, 0)
+  }
 }
 
 ///|
@@ -1960,6 +1975,25 @@ fn brotli_commit_distance_cache(
   target[1] = source[1]
   target[2] = source[2]
   target[3] = source[3]
+}
+
+///|
+/// Increment `frequencies[symbol]` and append `symbol` to `symbols` in O(1)
+/// the first time it is observed, preserving first-seen insertion order.
+fn brotli_record_symbol(
+  symbols : FixedArray[Int32],
+  frequencies : FixedArray[Int32],
+  count : Int32,
+  symbol : Int32,
+) -> Int32 {
+  let prev = frequencies[symbol]
+  frequencies[symbol] = prev + 1
+  if prev == 0 {
+    symbols[count] = symbol
+    count + 1
+  } else {
+    count
+  }
 }
 
 ///|
@@ -2928,32 +2962,18 @@ fn brotli_build_simple_lz77_commands_with_distance_cache_and_previous(
   if copy_bytes * 100 < data.length() * hash_config.min_copy_ratio_percent {
     return None
   }
-  let command_symbols = FixedArray::make(@common.brotli_num_command_symbols, 0)
-  let distance_symbols = FixedArray::make(
-    @common.brotli_distance_alphabet_size(0, 0, 24),
-    0,
-  )
-  let mut command_count = 0
-  let mut distance_count = 0
+  let max_distance_symbols = @common.brotli_distance_alphabet_size(0, 0, 24)
   let mut has_copy = false
   for i in 0..<commands.length() {
-    command_count = brotli_add_unique_symbol(
-      command_symbols,
-      command_count,
-      commands[i].command.symbol,
-    )
-    if command_count > @common.brotli_num_command_symbols {
+    let cmd_symbol = commands[i].command.symbol
+    if cmd_symbol < 0 || cmd_symbol >= @common.brotli_num_command_symbols {
       return None
     }
     if commands[i].has_copy {
       has_copy = true
       if brotli_command_uses_distance_symbol(commands[i]) {
-        distance_count = brotli_add_unique_symbol(
-          distance_symbols,
-          distance_count,
-          commands[i].distance_prefix.symbol,
-        )
-        if distance_count > distance_symbols.length() {
+        let dist_symbol = commands[i].distance_prefix.symbol
+        if dist_symbol < 0 || dist_symbol >= max_distance_symbols {
           return None
         }
       }
@@ -3691,7 +3711,6 @@ fn brotli_write_simple_lz77_metablock(
 ) -> Unit raise @common.FbrError {
   // Single-pass literal collection + frequency tally.
   let literal_symbols = FixedArray::make(@common.brotli_num_literal_symbols, 0)
-  let literal_seen = FixedArray::make(@common.brotli_num_literal_symbols, false)
   let literal_frequencies = FixedArray::make(
     @common.brotli_num_literal_symbols, 0,
   )
@@ -3717,23 +3736,18 @@ fn brotli_write_simple_lz77_metablock(
     let insert_length = command.insert_length
     for j in 0..<insert_length {
       let literal = data[insert_start + j].to_int()
-      literal_frequencies[literal] += 1
-      if !literal_seen[literal] {
-        literal_seen[literal] = true
-        literal_symbols[literal_count] = literal
-        literal_count += 1
-      }
+      literal_count = brotli_record_symbol(
+        literal_symbols, literal_frequencies, literal_count, literal,
+      )
     }
     let cmd_symbol = command.command.symbol
-    command_frequencies[cmd_symbol] += 1
-    command_count = brotli_add_unique_symbol(
-      command_symbols, command_count, cmd_symbol,
+    command_count = brotli_record_symbol(
+      command_symbols, command_frequencies, command_count, cmd_symbol,
     )
     if brotli_command_uses_distance_symbol(command) {
       let dist_symbol = command.distance_prefix.symbol
-      distance_frequencies[dist_symbol] += 1
-      distance_count = brotli_add_unique_symbol(
-        distance_symbols, distance_count, dist_symbol,
+      distance_count = brotli_record_symbol(
+        distance_symbols, distance_frequencies, distance_count, dist_symbol,
       )
     }
   }
@@ -3885,16 +3899,16 @@ fn brotli_write_split_lz77_metablock(
   let mut distance_count = 0
   for i in 0..<commands.length() {
     let command = commands[i]
-    command_frequencies[command.command.symbol] += 1
-    command_count = brotli_add_unique_symbol(
+    command_count = brotli_record_symbol(
       command_symbols,
+      command_frequencies,
       command_count,
       command.command.symbol,
     )
     if brotli_command_uses_distance_symbol(command) {
-      distance_frequencies[command.distance_prefix.symbol] += 1
-      distance_count = brotli_add_unique_symbol(
+      distance_count = brotli_record_symbol(
         distance_symbols,
+        distance_frequencies,
         distance_count,
         command.distance_prefix.symbol,
       )
@@ -4028,7 +4042,6 @@ fn brotli_write_command_split_lz77_metablock(
     return None
   }
   let literal_symbols = FixedArray::make(@common.brotli_num_literal_symbols, 0)
-  let literal_seen = FixedArray::make(@common.brotli_num_literal_symbols, false)
   let literal_frequencies = FixedArray::make(
     @common.brotli_num_literal_symbols, 0,
   )
@@ -4060,30 +4073,25 @@ fn brotli_write_command_split_lz77_metablock(
     let command = commands[i]
     for j in 0..<command.insert_length {
       let literal = data[command.insert_start + j].to_int()
-      literal_frequencies[literal] += 1
-      if !literal_seen[literal] {
-        literal_seen[literal] = true
-        literal_symbols[literal_count] = literal
-        literal_count += 1
-      }
+      literal_count = brotli_record_symbol(
+        literal_symbols, literal_frequencies, literal_count, literal,
+      )
     }
     let command_symbol = command.command.symbol
     if i < split {
-      first_command_frequencies[command_symbol] += 1
-      first_command_count = brotli_add_unique_symbol(
-        first_command_symbols, first_command_count, command_symbol,
+      first_command_count = brotli_record_symbol(
+        first_command_symbols, first_command_frequencies, first_command_count, command_symbol,
       )
     } else {
-      second_command_frequencies[command_symbol] += 1
-      second_command_count = brotli_add_unique_symbol(
-        second_command_symbols, second_command_count, command_symbol,
+      second_command_count = brotli_record_symbol(
+        second_command_symbols, second_command_frequencies, second_command_count,
+        command_symbol,
       )
     }
     if brotli_command_uses_distance_symbol(command) {
       let distance_symbol = command.distance_prefix.symbol
-      distance_frequencies[distance_symbol] += 1
-      distance_count = brotli_add_unique_symbol(
-        distance_symbols, distance_count, distance_symbol,
+      distance_count = brotli_record_symbol(
+        distance_symbols, distance_frequencies, distance_count, distance_symbol,
       )
     }
   }
@@ -4272,21 +4280,19 @@ fn brotli_write_literal_command_split_lz77_metablock(
     let command = commands[i]
     let command_symbol = command.command.symbol
     if i < command_split {
-      first_command_frequencies[command_symbol] += 1
-      first_command_count = brotli_add_unique_symbol(
-        first_command_symbols, first_command_count, command_symbol,
+      first_command_count = brotli_record_symbol(
+        first_command_symbols, first_command_frequencies, first_command_count, command_symbol,
       )
     } else {
-      second_command_frequencies[command_symbol] += 1
-      second_command_count = brotli_add_unique_symbol(
-        second_command_symbols, second_command_count, command_symbol,
+      second_command_count = brotli_record_symbol(
+        second_command_symbols, second_command_frequencies, second_command_count,
+        command_symbol,
       )
     }
     if brotli_command_uses_distance_symbol(command) {
       let distance_symbol = command.distance_prefix.symbol
-      distance_frequencies[distance_symbol] += 1
-      distance_count = brotli_add_unique_symbol(
-        distance_symbols, distance_count, distance_symbol,
+      distance_count = brotli_record_symbol(
+        distance_symbols, distance_frequencies, distance_count, distance_symbol,
       )
     }
   }
@@ -4460,7 +4466,6 @@ fn brotli_write_distance_split_lz77_metablock(
     return None
   }
   let literal_symbols = FixedArray::make(@common.brotli_num_literal_symbols, 0)
-  let literal_seen = FixedArray::make(@common.brotli_num_literal_symbols, false)
   let literal_frequencies = FixedArray::make(
     @common.brotli_num_literal_symbols, 0,
   )
@@ -4493,30 +4498,27 @@ fn brotli_write_distance_split_lz77_metablock(
     let command = commands[i]
     for j in 0..<command.insert_length {
       let literal = data[command.insert_start + j].to_int()
-      literal_frequencies[literal] += 1
-      if !literal_seen[literal] {
-        literal_seen[literal] = true
-        literal_symbols[literal_count] = literal
-        literal_count += 1
-      }
+      literal_count = brotli_record_symbol(
+        literal_symbols, literal_frequencies, literal_count, literal,
+      )
     }
-    command_frequencies[command.command.symbol] += 1
-    command_count = brotli_add_unique_symbol(
+    command_count = brotli_record_symbol(
       command_symbols,
+      command_frequencies,
       command_count,
       command.command.symbol,
     )
     if brotli_command_uses_distance_symbol(command) {
       let distance_symbol = command.distance_prefix.symbol
       if distance_index < split {
-        first_distance_frequencies[distance_symbol] += 1
-        first_distance_count = brotli_add_unique_symbol(
-          first_distance_symbols, first_distance_count, distance_symbol,
+        first_distance_count = brotli_record_symbol(
+          first_distance_symbols, first_distance_frequencies, first_distance_count,
+          distance_symbol,
         )
       } else {
-        second_distance_frequencies[distance_symbol] += 1
-        second_distance_count = brotli_add_unique_symbol(
-          second_distance_symbols, second_distance_count, distance_symbol,
+        second_distance_count = brotli_record_symbol(
+          second_distance_symbols, second_distance_frequencies, second_distance_count,
+          distance_symbol,
         )
       }
       distance_index += 1
@@ -4710,23 +4712,23 @@ fn brotli_write_literal_distance_split_lz77_metablock(
   let mut distance_index = 0
   for i in 0..<commands.length() {
     let command = commands[i]
-    command_frequencies[command.command.symbol] += 1
-    command_count = brotli_add_unique_symbol(
+    command_count = brotli_record_symbol(
       command_symbols,
+      command_frequencies,
       command_count,
       command.command.symbol,
     )
     if brotli_command_uses_distance_symbol(command) {
       let distance_symbol = command.distance_prefix.symbol
       if distance_index < distance_split {
-        first_distance_frequencies[distance_symbol] += 1
-        first_distance_count = brotli_add_unique_symbol(
-          first_distance_symbols, first_distance_count, distance_symbol,
+        first_distance_count = brotli_record_symbol(
+          first_distance_symbols, first_distance_frequencies, first_distance_count,
+          distance_symbol,
         )
       } else {
-        second_distance_frequencies[distance_symbol] += 1
-        second_distance_count = brotli_add_unique_symbol(
-          second_distance_symbols, second_distance_count, distance_symbol,
+        second_distance_count = brotli_record_symbol(
+          second_distance_symbols, second_distance_frequencies, second_distance_count,
+          distance_symbol,
         )
       }
       distance_index += 1
@@ -4909,7 +4911,6 @@ fn brotli_write_command_distance_split_lz77_metablock(
     return None
   }
   let literal_symbols = FixedArray::make(@common.brotli_num_literal_symbols, 0)
-  let literal_seen = FixedArray::make(@common.brotli_num_literal_symbols, false)
   let literal_frequencies = FixedArray::make(
     @common.brotli_num_literal_symbols, 0,
   )
@@ -4951,36 +4952,32 @@ fn brotli_write_command_distance_split_lz77_metablock(
     let command = commands[i]
     for j in 0..<command.insert_length {
       let literal = data[command.insert_start + j].to_int()
-      literal_frequencies[literal] += 1
-      if !literal_seen[literal] {
-        literal_seen[literal] = true
-        literal_symbols[literal_count] = literal
-        literal_count += 1
-      }
+      literal_count = brotli_record_symbol(
+        literal_symbols, literal_frequencies, literal_count, literal,
+      )
     }
     let command_symbol = command.command.symbol
     if i < command_split {
-      first_command_frequencies[command_symbol] += 1
-      first_command_count = brotli_add_unique_symbol(
-        first_command_symbols, first_command_count, command_symbol,
+      first_command_count = brotli_record_symbol(
+        first_command_symbols, first_command_frequencies, first_command_count, command_symbol,
       )
     } else {
-      second_command_frequencies[command_symbol] += 1
-      second_command_count = brotli_add_unique_symbol(
-        second_command_symbols, second_command_count, command_symbol,
+      second_command_count = brotli_record_symbol(
+        second_command_symbols, second_command_frequencies, second_command_count,
+        command_symbol,
       )
     }
     if brotli_command_uses_distance_symbol(command) {
       let distance_symbol = command.distance_prefix.symbol
       if distance_index < distance_split {
-        first_distance_frequencies[distance_symbol] += 1
-        first_distance_count = brotli_add_unique_symbol(
-          first_distance_symbols, first_distance_count, distance_symbol,
+        first_distance_count = brotli_record_symbol(
+          first_distance_symbols, first_distance_frequencies, first_distance_count,
+          distance_symbol,
         )
       } else {
-        second_distance_frequencies[distance_symbol] += 1
-        second_distance_count = brotli_add_unique_symbol(
-          second_distance_symbols, second_distance_count, distance_symbol,
+        second_distance_count = brotli_record_symbol(
+          second_distance_symbols, second_distance_frequencies, second_distance_count,
+          distance_symbol,
         )
       }
       distance_index += 1
@@ -5178,16 +5175,16 @@ fn brotli_write_context_lz77_metablock(
   let mut distance_count = 0
   for i in 0..<commands.length() {
     let command = commands[i]
-    command_frequencies[command.command.symbol] += 1
-    command_count = brotli_add_unique_symbol(
+    command_count = brotli_record_symbol(
       command_symbols,
+      command_frequencies,
       command_count,
       command.command.symbol,
     )
     if brotli_command_uses_distance_symbol(command) {
-      distance_frequencies[command.distance_prefix.symbol] += 1
-      distance_count = brotli_add_unique_symbol(
+      distance_count = brotli_record_symbol(
         distance_symbols,
+        distance_frequencies,
         distance_count,
         command.distance_prefix.symbol,
       )
@@ -5326,16 +5323,16 @@ fn brotli_write_context4_lz77_metablock(
   let mut distance_count = 0
   for i in 0..<commands.length() {
     let command = commands[i]
-    command_frequencies[command.command.symbol] += 1
-    command_count = brotli_add_unique_symbol(
+    command_count = brotli_record_symbol(
       command_symbols,
+      command_frequencies,
       command_count,
       command.command.symbol,
     )
     if brotli_command_uses_distance_symbol(command) {
-      distance_frequencies[command.distance_prefix.symbol] += 1
-      distance_count = brotli_add_unique_symbol(
+      distance_count = brotli_record_symbol(
         distance_symbols,
+        distance_frequencies,
         distance_count,
         command.distance_prefix.symbol,
       )
@@ -5458,13 +5455,148 @@ fn brotli_write_context4_lz77_metablock(
 }
 
 ///|
-fn brotli_write_context8_lz77_metablock(
+let brotli_context8_map_est_bits : Int32 = 100
+
+///|
+let brotli_context16_map_est_bits : Int32 = 180
+
+///|
+priv struct BrotliContextCandidate {
+  writer : BrotliBitWriter
+  saving : Int32
+  single_bits : Int32
+}
+
+///|
+fn brotli_pick_smaller_writer(
+  best : BrotliBitWriter,
+  candidate : BrotliBitWriter?,
+) -> BrotliBitWriter {
+  match candidate {
+    Some(writer) => if writer.bit_pos < best.bit_pos { writer } else { best }
+    None => best
+  }
+}
+
+///|
+/// Estimate the total bit cost (Huffman payload + tree header) of a built
+/// literal `BrotliHuffmanSpec` without running `h_tree` a second time.
+fn brotli_estimate_literal_spec_bits(
+  spec : BrotliHuffmanSpec,
+  frequencies : FixedArray[Int32],
+) -> Int32 {
+  if spec.simple {
+    match spec.count {
+      0 | 1 => 12
+      2 => 20 + frequencies[spec.symbols[0]] + frequencies[spec.symbols[1]]
+      3 =>
+        28 +
+        frequencies[spec.symbols[0]] +
+        2 * (frequencies[spec.symbols[1]] + frequencies[spec.symbols[2]])
+      _ =>
+        37 +
+        2 *
+        (
+          frequencies[spec.symbols[0]] +
+          frequencies[spec.symbols[1]] +
+          frequencies[spec.symbols[2]] +
+          frequencies[spec.symbols[3]]
+        )
+    }
+  } else {
+    clen(frequencies, spec.code_lengths) + 48 + spec.count * 3
+  }
+}
+
+///|
+/// Estimate how many bits a multi-tree literal context model saves relative to
+/// a single weighted literal Huffman tree (positive means the context model is
+/// estimated smaller). Reuses the already-built per-context specs so `h_tree`
+/// is never invoked twice per bucket.
+fn brotli_context_specs_cost_and_single(
+  literal_specs : Array[BrotliHuffmanSpec],
+  literal_frequencies : Array[FixedArray[Int32]],
+  context_map_bits : Int32,
+) -> (Int32, Int32) {
+  let alphabet = @common.brotli_num_literal_symbols
+  let merged = FixedArray::make(alphabet, 0)
+  let mut merged_active = 0
+  let mut context_bits = context_map_bits
+  for tree in 0..<literal_specs.length() {
+    let freq = literal_frequencies[tree]
+    context_bits += brotli_estimate_literal_spec_bits(literal_specs[tree], freq)
+    for sym in 0..<alphabet {
+      let count = freq[sym]
+      if count > 0 {
+        if merged[sym] == 0 {
+          merged_active += 1
+        }
+        merged[sym] += count
+      }
+    }
+  }
+  let single_bits = if merged_active <= 1 {
+    12
+  } else {
+    let payload = brotli_histogram_payload_bits(merged)
+    let header = if merged_active <= 3 {
+      4 + merged_active * 8
+    } else if merged_active == 4 {
+      37
+    } else {
+      48 + merged_active * 3
+    }
+    payload + header
+  }
+  (single_bits - context_bits, single_bits)
+}
+
+///|
+fn brotli_context_specs_total_bits(
+  literal_specs : Array[BrotliHuffmanSpec],
+  literal_frequencies : Array[FixedArray[Int32]],
+  context_map_bits : Int32,
+) -> Int32 {
+  let mut context_bits = context_map_bits
+  for tree in 0..<literal_specs.length() {
+    context_bits += brotli_estimate_literal_spec_bits(
+      literal_specs[tree],
+      literal_frequencies[tree],
+    )
+  }
+  context_bits
+}
+
+///|
+fn brotli_build_context_literal_specs(
+  literal_sets : Array[BrotliLiteralSet],
+  literal_frequencies : Array[FixedArray[Int32]],
+) -> Array[BrotliHuffmanSpec] raise @common.FbrError {
+  let literal_specs : Array[BrotliHuffmanSpec] = []
+  for tree in 0..<literal_sets.length() {
+    let literals = literal_sets[tree]
+    literal_specs.push(
+      brotli_make_weighted_huffman_spec(
+        literals.symbols,
+        literals.count,
+        literal_frequencies[tree],
+        @common.brotli_num_literal_symbols,
+        @common.brotli_num_literal_symbols,
+      ),
+    )
+  }
+  literal_specs
+}
+
+///|
+fn brotli_write_context8_lz77_metablock_if_beneficial(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
   is_last : Bool,
   initial_previous_byte_1 : Int32,
   initial_previous_byte_2 : Int32,
-) -> BrotliBitWriter? raise @common.FbrError {
+  min_saving : Int32,
+) -> BrotliContextCandidate? raise @common.FbrError {
   let (literal_sets, literal_frequencies, literal_trees) = match
     brotli_collect_command_literals_and_frequencies_by_utf8_context8(
       data, commands, initial_previous_byte_1, initial_previous_byte_2,
@@ -5472,6 +5604,29 @@ fn brotli_write_context8_lz77_metablock(
     Some(result) => result
     None => return None
   }
+  let literal_specs = brotli_build_context_literal_specs(
+    literal_sets, literal_frequencies,
+  )
+  let (saving, single_bits) = brotli_context_specs_cost_and_single(
+    literal_specs, literal_frequencies, brotli_context8_map_est_bits,
+  )
+  if saving <= min_saving {
+    return None
+  }
+  let writer = brotli_emit_context8_lz77_metablock(
+    data, commands, is_last, literal_specs, literal_trees,
+  )
+  Some({ writer, saving, single_bits, })
+}
+
+///|
+fn brotli_emit_context8_lz77_metablock(
+  data : FixedArray[Byte],
+  commands : Array[BrotliEncodeCommand],
+  is_last : Bool,
+  literal_specs : Array[BrotliHuffmanSpec],
+  literal_trees : FixedArray[Byte],
+) -> BrotliBitWriter raise @common.FbrError {
   let command_symbols = FixedArray::make(@common.brotli_num_command_symbols, 0)
   let distance_symbols = FixedArray::make(
     @common.brotli_distance_alphabet_size(0, 0, 24),
@@ -5488,16 +5643,16 @@ fn brotli_write_context8_lz77_metablock(
   let mut distance_count = 0
   for i in 0..<commands.length() {
     let command = commands[i]
-    command_frequencies[command.command.symbol] += 1
-    command_count = brotli_add_unique_symbol(
+    command_count = brotli_record_symbol(
       command_symbols,
+      command_frequencies,
       command_count,
       command.command.symbol,
     )
     if brotli_command_uses_distance_symbol(command) {
-      distance_frequencies[command.distance_prefix.symbol] += 1
-      distance_count = brotli_add_unique_symbol(
+      distance_count = brotli_record_symbol(
         distance_symbols,
+        distance_frequencies,
         distance_count,
         command.distance_prefix.symbol,
       )
@@ -5506,19 +5661,6 @@ fn brotli_write_context8_lz77_metablock(
   if distance_count == 0 {
     distance_symbols[0] = 0
     distance_count = 1
-  }
-  let literal_specs : Array[BrotliHuffmanSpec] = []
-  for tree in 0..<8 {
-    let literals = literal_sets[tree]
-    literal_specs.push(
-      brotli_make_weighted_huffman_spec(
-        literals.symbols,
-        literals.count,
-        literal_frequencies[tree],
-        @common.brotli_num_literal_symbols,
-        @common.brotli_num_literal_symbols,
-      ),
-    )
   }
   let command_spec = brotli_make_weighted_huffman_spec(
     command_symbols, command_count, command_frequencies, @common.brotli_num_command_symbols,
@@ -5590,16 +5732,43 @@ fn brotli_write_context8_lz77_metablock(
       )
     }
   }
-  Some(writer)
+  writer
 }
 
 ///|
-fn brotli_write_context16_lz77_metablock(
+fn brotli_write_context8_lz77_metablock(
   data : FixedArray[Byte],
   commands : Array[BrotliEncodeCommand],
   is_last : Bool,
   initial_previous_byte_1 : Int32,
   initial_previous_byte_2 : Int32,
+) -> BrotliBitWriter? raise @common.FbrError {
+  let (literal_sets, literal_frequencies, literal_trees) = match
+    brotli_collect_command_literals_and_frequencies_by_utf8_context8(
+      data, commands, initial_previous_byte_1, initial_previous_byte_2,
+    ) {
+    Some(result) => result
+    None => return None
+  }
+  let literal_specs = brotli_build_context_literal_specs(
+    literal_sets, literal_frequencies,
+  )
+  Some(
+    brotli_emit_context8_lz77_metablock(
+      data, commands, is_last, literal_specs, literal_trees,
+    ),
+  )
+}
+
+///|
+fn brotli_write_context16_lz77_metablock_if_beneficial(
+  data : FixedArray[Byte],
+  commands : Array[BrotliEncodeCommand],
+  is_last : Bool,
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
+  min_saving : Int32,
+  known_single_bits? : Int32,
 ) -> BrotliBitWriter? raise @common.FbrError {
   let (literal_sets, literal_frequencies) = match
     brotli_collect_command_literals_and_frequencies_by_utf8_context16(
@@ -5608,6 +5777,42 @@ fn brotli_write_context16_lz77_metablock(
     Some(result) => result
     None => return None
   }
+  let literal_specs = brotli_build_context_literal_specs(
+    literal_sets, literal_frequencies,
+  )
+  let saving = match known_single_bits {
+    Some(single_bits) =>
+      single_bits -
+      brotli_context_specs_total_bits(
+        literal_specs, literal_frequencies, brotli_context16_map_est_bits,
+      )
+    None => {
+      let (s, _) = brotli_context_specs_cost_and_single(
+        literal_specs, literal_frequencies, brotli_context16_map_est_bits,
+      )
+      s
+    }
+  }
+  if saving <= min_saving {
+    return None
+  }
+  Some(
+    brotli_emit_context16_lz77_metablock(
+      data, commands, is_last, initial_previous_byte_1, initial_previous_byte_2,
+      literal_specs,
+    ),
+  )
+}
+
+///|
+fn brotli_emit_context16_lz77_metablock(
+  data : FixedArray[Byte],
+  commands : Array[BrotliEncodeCommand],
+  is_last : Bool,
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
+  literal_specs : Array[BrotliHuffmanSpec],
+) -> BrotliBitWriter raise @common.FbrError {
   let command_symbols = FixedArray::make(@common.brotli_num_command_symbols, 0)
   let distance_symbols = FixedArray::make(
     @common.brotli_distance_alphabet_size(0, 0, 24),
@@ -5624,16 +5829,16 @@ fn brotli_write_context16_lz77_metablock(
   let mut distance_count = 0
   for i in 0..<commands.length() {
     let command = commands[i]
-    command_frequencies[command.command.symbol] += 1
-    command_count = brotli_add_unique_symbol(
+    command_count = brotli_record_symbol(
       command_symbols,
+      command_frequencies,
       command_count,
       command.command.symbol,
     )
     if brotli_command_uses_distance_symbol(command) {
-      distance_frequencies[command.distance_prefix.symbol] += 1
-      distance_count = brotli_add_unique_symbol(
+      distance_count = brotli_record_symbol(
         distance_symbols,
+        distance_frequencies,
         distance_count,
         command.distance_prefix.symbol,
       )
@@ -5642,19 +5847,6 @@ fn brotli_write_context16_lz77_metablock(
   if distance_count == 0 {
     distance_symbols[0] = 0
     distance_count = 1
-  }
-  let literal_specs : Array[BrotliHuffmanSpec] = []
-  for tree in 0..<16 {
-    let literals = literal_sets[tree]
-    literal_specs.push(
-      brotli_make_weighted_huffman_spec(
-        literals.symbols,
-        literals.count,
-        literal_frequencies[tree],
-        @common.brotli_num_literal_symbols,
-        @common.brotli_num_literal_symbols,
-      ),
-    )
   }
   let command_spec = brotli_make_weighted_huffman_spec(
     command_symbols, command_count, command_frequencies, @common.brotli_num_command_symbols,
@@ -5728,7 +5920,117 @@ fn brotli_write_context16_lz77_metablock(
       )
     }
   }
-  Some(writer)
+  writer
+}
+
+///|
+fn brotli_write_context16_lz77_metablock(
+  data : FixedArray[Byte],
+  commands : Array[BrotliEncodeCommand],
+  is_last : Bool,
+  initial_previous_byte_1 : Int32,
+  initial_previous_byte_2 : Int32,
+) -> BrotliBitWriter? raise @common.FbrError {
+  let (literal_sets, literal_frequencies) = match
+    brotli_collect_command_literals_and_frequencies_by_utf8_context16(
+      data, commands, initial_previous_byte_1, initial_previous_byte_2,
+    ) {
+    Some(result) => result
+    None => return None
+  }
+  let literal_specs = brotli_build_context_literal_specs(
+    literal_sets, literal_frequencies,
+  )
+  Some(
+    brotli_emit_context16_lz77_metablock(
+      data, commands, is_last, initial_previous_byte_1, initial_previous_byte_2,
+      literal_specs,
+    ),
+  )
+}
+
+///|
+/// Evaluate literal, command, and distance block-split candidates whose
+/// estimated bit savings exceed `min_saving` (0 on the single-tree fallback
+/// path; `ctx8.saving` when competing against an already-built `context8`
+/// candidate).
+fn brotli_try_split_lz77_candidates(
+  data : FixedArray[Byte],
+  commands : Array[BrotliEncodeCommand],
+  is_last : Bool,
+  quality : Int32,
+  initial_best : BrotliBitWriter,
+  min_saving : Int32,
+) -> BrotliBitWriter raise @common.FbrError {
+  let mut best = initial_best
+  let (split, split_saving) = if brotli_use_literal_split_lz77_candidate(
+      quality,
+    ) {
+    brotli_best_command_literal_split_point_with_saving(data, commands)
+  } else {
+    (0, 0)
+  }
+  if split > 0 && split_saving > min_saving {
+    best = brotli_pick_smaller_writer(
+      best,
+      brotli_write_split_lz77_metablock(data, commands, split, is_last),
+    )
+  }
+  if brotli_use_command_distance_split_lz77_candidates(quality) {
+    let (command_split, command_saving) = brotli_best_command_block_split_point_with_saving(
+      commands,
+    )
+    let (distance_split, distance_saving) = brotli_best_distance_block_split_point_with_saving(
+      commands,
+    )
+    if split > 0 &&
+      command_split > 0 &&
+      split_saving + command_saving > min_saving {
+      best = brotli_pick_smaller_writer(
+        best,
+        brotli_write_literal_command_split_lz77_metablock(
+          data, commands, split, command_split, is_last,
+        ),
+      )
+    }
+    if command_split > 0 && command_saving > min_saving {
+      best = brotli_pick_smaller_writer(
+        best,
+        brotli_write_command_split_lz77_metablock(
+          data, commands, command_split, is_last,
+        ),
+      )
+    }
+    if distance_split > 0 && distance_saving > min_saving {
+      best = brotli_pick_smaller_writer(
+        best,
+        brotli_write_distance_split_lz77_metablock(
+          data, commands, distance_split, is_last,
+        ),
+      )
+    }
+    if split > 0 &&
+      distance_split > 0 &&
+      split_saving + distance_saving > min_saving {
+      best = brotli_pick_smaller_writer(
+        best,
+        brotli_write_literal_distance_split_lz77_metablock(
+          data, commands, split, distance_split, is_last,
+        ),
+      )
+    }
+    if command_split > 0 &&
+      distance_split > 0 &&
+      command_saving + distance_saving > min_saving {
+      best = brotli_pick_smaller_writer(
+        best,
+        brotli_write_command_distance_split_lz77_metablock(
+          data, commands, command_split, distance_split, is_last,
+        ),
+      )
+    }
+  }
+  best
 }
 
 ///|
@@ -5741,26 +6043,61 @@ fn brotli_write_best_lz77_metablock(
   initial_previous_byte_1 : Int32,
   initial_previous_byte_2 : Int32,
 ) -> BrotliBitWriter raise @common.FbrError {
+  let mut skip_context16 = false
+  let mut skip_context8 = false
   if allow_contexts &&
     brotli_use_context16_first_low_quality_candidate(quality, data.length()) {
     if commands.length() != 1 || commands[0].has_copy {
       match
-        brotli_write_context16_lz77_metablock(
+        brotli_write_context16_lz77_metablock_if_beneficial(
           data, commands, is_last, initial_previous_byte_1, initial_previous_byte_2,
+          0,
         ) {
         Some(candidate) => return candidate
-        None => ()
+        None => skip_context16 = true
       }
     }
   }
   if allow_contexts &&
     brotli_use_context8_first_lz77_candidate(quality, data.length()) {
     match
-      brotli_write_context8_lz77_metablock(
+      brotli_write_context8_lz77_metablock_if_beneficial(
         data, commands, is_last, initial_previous_byte_1, initial_previous_byte_2,
+        0,
       ) {
-      Some(candidate) => return candidate
-      None => ()
+      Some(ctx8) => {
+        if quality <= 8 {
+          return ctx8.writer
+        }
+        // For q9..q11, avoid starving richer context16 and block-split
+        // candidates: only emit them when their frequency-only estimated
+        // saving actually beats context8, preserving speed on homogeneous
+        // text while recovering ratio on mixed-phase or rich UTF-8 inputs.
+        let mut best = ctx8.writer
+        if brotli_use_context16_lz77_candidate(quality) {
+          best = brotli_pick_smaller_writer(
+            best,
+            brotli_write_context16_lz77_metablock_if_beneficial(
+              data,
+              commands,
+              is_last,
+              initial_previous_byte_1,
+              initial_previous_byte_2,
+              ctx8.saving,
+              known_single_bits=ctx8.single_bits,
+            ),
+          )
+        }
+        return brotli_try_split_lz77_candidates(
+          data,
+          commands,
+          is_last,
+          quality,
+          best,
+          ctx8.saving,
+        )
+      }
+      None => skip_context8 = true
     }
   }
   let weighted = BrotliBitWriter::new(
@@ -5779,31 +6116,24 @@ fn brotli_write_best_lz77_metablock(
   if quality <= 2 && data.length() >= 8192 {
     let split = brotli_best_command_literal_split_point(data, commands)
     if quality > 1 && split > 0 {
-      match brotli_write_split_lz77_metablock(data, commands, split, is_last) {
-        Some(candidate) =>
-          if candidate.bit_pos < best.bit_pos {
-            best = candidate
-          }
-        None => ()
-      }
+      best = brotli_pick_smaller_writer(
+        best,
+        brotli_write_split_lz77_metablock(data, commands, split, is_last),
+      )
     }
     if allow_contexts {
       let context_candidate = if quality == 1 {
         brotli_write_context8_lz77_metablock(
           data, commands, is_last, initial_previous_byte_1, initial_previous_byte_2,
         )
-      } else {
+      } else if !skip_context16 {
         brotli_write_context16_lz77_metablock(
           data, commands, is_last, initial_previous_byte_1, initial_previous_byte_2,
         )
+      } else {
+        None
       }
-      match context_candidate {
-        Some(candidate) =>
-          if candidate.bit_pos < best.bit_pos {
-            best = candidate
-          }
-        None => ()
-      }
+      best = brotli_pick_smaller_writer(best, context_candidate)
     }
     return best
   }
@@ -5823,130 +6153,42 @@ fn brotli_write_best_lz77_metablock(
       best = fixed
     }
   }
-  let split = if brotli_use_literal_split_lz77_candidate(quality) {
-    brotli_best_command_literal_split_point(data, commands)
-  } else {
-    0
-  }
-  if split > 0 {
-    match brotli_write_split_lz77_metablock(data, commands, split, is_last) {
-      Some(candidate) =>
-        if candidate.bit_pos < best.bit_pos {
-          best = candidate
-        }
-      None => ()
-    }
-  }
-  if brotli_use_command_distance_split_lz77_candidates(quality) {
-    let command_split = brotli_best_command_block_split_point(commands)
-    if split > 0 && command_split > 0 {
-      match
-        brotli_write_literal_command_split_lz77_metablock(
-          data, commands, split, command_split, is_last,
-        ) {
-        Some(candidate) =>
-          if candidate.bit_pos < best.bit_pos {
-            best = candidate
-          }
-        None => ()
-      }
-    }
-    if command_split > 0 {
-      match
-        brotli_write_command_split_lz77_metablock(
-          data, commands, command_split, is_last,
-        ) {
-        Some(candidate) =>
-          if candidate.bit_pos < best.bit_pos {
-            best = candidate
-          }
-        None => ()
-      }
-    }
-    let distance_split = brotli_best_distance_block_split_point(commands)
-    if distance_split > 0 {
-      match
-        brotli_write_distance_split_lz77_metablock(
-          data, commands, distance_split, is_last,
-        ) {
-        Some(candidate) =>
-          if candidate.bit_pos < best.bit_pos {
-            best = candidate
-          }
-        None => ()
-      }
-    }
-    if split > 0 && distance_split > 0 {
-      match
-        brotli_write_literal_distance_split_lz77_metablock(
-          data, commands, split, distance_split, is_last,
-        ) {
-        Some(candidate) =>
-          if candidate.bit_pos < best.bit_pos {
-            best = candidate
-          }
-        None => ()
-      }
-    }
-    if command_split > 0 && distance_split > 0 {
-      match
-        brotli_write_command_distance_split_lz77_metablock(
-          data, commands, command_split, distance_split, is_last,
-        ) {
-        Some(candidate) =>
-          if candidate.bit_pos < best.bit_pos {
-            best = candidate
-          }
-        None => ()
-      }
-    }
-  }
+  best = brotli_try_split_lz77_candidates(
+    data, commands, is_last, quality, best, 0,
+  )
   if allow_contexts && quality < 3 {
-    match
+    best = brotli_pick_smaller_writer(
+      best,
       brotli_write_context_lz77_metablock(
         data, commands, is_last, initial_previous_byte_1, initial_previous_byte_2,
-      ) {
-      Some(candidate) =>
-        if candidate.bit_pos < best.bit_pos {
-          best = candidate
-        }
-      None => ()
-    }
+      ),
+    )
   }
   if allow_contexts {
     if brotli_use_context4_lz77_candidate(quality) {
-      match
+      best = brotli_pick_smaller_writer(
+        best,
         brotli_write_context4_lz77_metablock(
           data, commands, is_last, initial_previous_byte_1, initial_previous_byte_2,
-        ) {
-        Some(candidate) =>
-          if candidate.bit_pos < best.bit_pos {
-            best = candidate
-          }
-        None => ()
-      }
+        ),
+      )
     }
-    match
-      brotli_write_context8_lz77_metablock(
-        data, commands, is_last, initial_previous_byte_1, initial_previous_byte_2,
-      ) {
-      Some(candidate) =>
-        if candidate.bit_pos < best.bit_pos {
-          best = candidate
-        }
-      None => ()
-    }
-    if brotli_use_context16_lz77_candidate(quality) {
-      match
-        brotli_write_context16_lz77_metablock(
+    if !skip_context8 {
+      best = brotli_pick_smaller_writer(
+        best,
+        brotli_write_context8_lz77_metablock(
           data, commands, is_last, initial_previous_byte_1, initial_previous_byte_2,
-        ) {
-        Some(candidate) =>
-          if candidate.bit_pos < best.bit_pos {
-            best = candidate
-          }
-        None => ()
-      }
+        ),
+      )
+    }
+    if !skip_context16 && brotli_use_context16_lz77_candidate(quality) {
+      best = brotli_pick_smaller_writer(
+        best,
+        brotli_write_context16_lz77_metablock_if_beneficial(
+          data, commands, is_last, initial_previous_byte_1, initial_previous_byte_2,
+          0,
+        ),
+      )
     }
   }
   best
@@ -6238,16 +6480,6 @@ fn brotli_use_natural_four_byte_candidate(
 }
 
 ///|
-fn brotli_use_mixed_dictionary_lz77_candidate(quality : Int32) -> Bool {
-  quality >= 10
-}
-
-///|
-fn brotli_use_high_quality_four_byte_lz77_candidate(quality : Int32) -> Bool {
-  quality >= 10
-}
-
-///|
 fn brotli_encode_uncompressed(
   data : FixedArray[Byte],
   opts : BrotliOptions,
@@ -6441,7 +6673,10 @@ fn brotli_try_compressed_chunk(
             )
         }
       }
-      let best = brotli_try_compressed_command_candidate(
+      // q10/q11 returned above; q9 on chunked (>64 KiB) blocks stays on the
+      // 3-byte high-quality candidate to avoid the 4-byte + mixed-dictionary
+      // pass overhead on large chunks.
+      brotli_try_compressed_command_candidate(
         data,
         brotli_build_simple_lz77_command_candidate(
           data, hq_config, distance_cache,
@@ -6453,59 +6688,6 @@ fn brotli_try_compressed_chunk(
         initial_previous_byte_1,
         initial_previous_byte_2,
       )
-      if brotli_use_high_quality_four_byte_lz77_candidate(quality) {
-        let hq_config_4 = brotli_four_byte_hash_config(hq_config)
-        if brotli_use_mixed_dictionary_lz77_candidate(quality) &&
-          brotli_mixed_dictionary_may_pay(data) {
-          let mixed = brotli_try_compressed_command_candidate(
-            data,
-            brotli_build_mixed_dictionary_lz77_command_candidate(
-              data, hq_config_4, base_offset, window_bits, distance_cache,
-            ),
-            is_last,
-            best,
-            quality,
-            allow_contexts,
-            initial_previous_byte_1,
-            initial_previous_byte_2,
-          )
-          match (best, mixed) {
-            (Some(before), Some(after)) =>
-              if after.writer.bit_pos < before.writer.bit_pos {
-                mixed
-              } else {
-                brotli_try_compressed_command_candidate(
-                  data,
-                  brotli_build_simple_lz77_command_candidate(
-                    data, hq_config_4, distance_cache,
-                  ),
-                  is_last,
-                  mixed,
-                  quality,
-                  allow_contexts,
-                  initial_previous_byte_1,
-                  initial_previous_byte_2,
-                )
-              }
-            (_, _) => mixed
-          }
-        } else {
-          brotli_try_compressed_command_candidate(
-            data,
-            brotli_build_simple_lz77_command_candidate(
-              data, hq_config_4, distance_cache,
-            ),
-            is_last,
-            best,
-            quality,
-            allow_contexts,
-            initial_previous_byte_1,
-            initial_previous_byte_2,
-          )
-        }
-      } else {
-        best
-      }
     } else {
       let natural_config = brotli_natural_hash_config_for_quality(
         quality,

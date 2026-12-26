@@ -43,11 +43,12 @@ fn BrotliBitReader::clone(self : BrotliBitReader) -> BrotliBitReader {
 fn BrotliBitReader::with_buffer(
   self : BrotliBitReader,
   buf : FixedArray[Byte],
+  length : Int32,
 ) -> BrotliBitReader {
   {
     buf,
     byte_pos: self.byte_pos,
-    byte_end: buf.length(),
+    byte_end: length,
     bit_buf: self.bit_buf,
     bits_avail: self.bits_avail,
   }

@@ -18,6 +18,6 @@ fn brotli_literal_context_id(
   mode : Int32,
   previous_byte : Int32,
   previous_byte2 : Int32,
-) -> Int32 raise FbrError {
+) -> Int32 {
   @common.brotli_literal_context_id(mode, previous_byte, previous_byte2)
 }

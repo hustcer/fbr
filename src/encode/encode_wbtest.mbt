@@ -504,7 +504,7 @@ test "brotli_sync splits LZ77 command blocks by command histograms" {
     offset += 16
   }
   assert_eq(offset, input.length())
-  assert_eq(brotli_best_command_block_split_point(commands), 256)
+  assert_eq(brotli_best_command_block_split_point_with_saving(commands).0, 256)
   let weighted = BrotliBitWriter::new(
     128 + input.length() * 4 + commands.length() * 8,
   )
@@ -555,7 +555,7 @@ test "brotli_sync splits LZ77 literal and command blocks together" {
   }
   assert_eq(offset, input.length())
   assert_eq(brotli_best_command_literal_split_point(input, commands), 1024)
-  assert_eq(brotli_best_command_block_split_point(commands), 256)
+  assert_eq(brotli_best_command_block_split_point_with_saving(commands).0, 256)
   let weighted = BrotliBitWriter::new(
     128 + input.length() * 4 + commands.length() * 8,
   )
@@ -612,7 +612,7 @@ test "brotli_sync splits LZ77 distance blocks by distance histograms" {
     offset += 4
   }
   assert_eq(offset, input.length())
-  assert_eq(brotli_best_distance_block_split_point(commands), 256)
+  assert_eq(brotli_best_distance_block_split_point_with_saving(commands).0, 256)
   let weighted = BrotliBitWriter::new(
     128 + input.length() * 4 + commands.length() * 8,
   )
@@ -662,7 +662,7 @@ test "brotli_sync splits LZ77 literal and distance blocks together" {
   }
   assert_eq(offset, input.length())
   assert_eq(brotli_best_command_literal_split_point(input, commands), 1024)
-  assert_eq(brotli_best_distance_block_split_point(commands), 256)
+  assert_eq(brotli_best_distance_block_split_point_with_saving(commands).0, 256)
   let weighted = BrotliBitWriter::new(
     128 + input.length() * 4 + commands.length() * 8,
   )
@@ -719,8 +719,8 @@ test "brotli_sync splits LZ77 command and distance blocks together" {
     offset += 16
   }
   assert_eq(offset, input.length())
-  assert_eq(brotli_best_command_block_split_point(commands), 256)
-  assert_eq(brotli_best_distance_block_split_point(commands), 256)
+  assert_eq(brotli_best_command_block_split_point_with_saving(commands).0, 256)
+  assert_eq(brotli_best_distance_block_split_point_with_saving(commands).0, 256)
   let weighted = BrotliBitWriter::new(
     128 + input.length() * 4 + commands.length() * 8,
   )
@@ -1475,10 +1475,6 @@ test "brotli_sync q2 keeps alternate hash candidates exact-costed" {
   assert_false(brotli_use_natural_four_byte_candidate(6, 65536))
   assert_false(brotli_use_natural_four_byte_candidate(8, 65536))
   assert_true(brotli_use_natural_four_byte_candidate(9, 65536))
-  assert_false(brotli_use_mixed_dictionary_lz77_candidate(9))
-  assert_true(brotli_use_mixed_dictionary_lz77_candidate(10))
-  assert_false(brotli_use_high_quality_four_byte_lz77_candidate(9))
-  assert_true(brotli_use_high_quality_four_byte_lz77_candidate(10))
   assert_false(brotli_use_context16_first_low_quality_candidate(1, 8192))
   assert_true(brotli_use_context16_first_low_quality_candidate(1, 524288))
   assert_false(brotli_use_context16_first_low_quality_candidate(2, 4096))
@@ -2665,4 +2661,168 @@ test "BrotliStream enforces q10/q11 256 MiB cap incrementally on push" {
     _ => fail("expected incremental q11 256 MiB cap error")
   }
   assert_true(stream.failed)
+}
+
+///|
+test "brotli_record_symbol preserves first-seen order and counts in O(1)" {
+  let symbols = FixedArray::make(8, 0)
+  let freqs = FixedArray::make(8, 0)
+  let mut count = 0
+  for sym in [5, 2, 5, 7, 2, 5, 0] {
+    count = brotli_record_symbol(symbols, freqs, count, sym)
+  }
+  assert_eq(count, 4)
+  assert_eq(symbols[0], 5)
+  assert_eq(symbols[1], 2)
+  assert_eq(symbols[2], 7)
+  assert_eq(symbols[3], 0)
+  assert_eq(freqs[5], 3)
+  assert_eq(freqs[2], 2)
+  assert_eq(freqs[7], 1)
+  assert_eq(freqs[0], 1)
+}
+
+///|
+test "context8 short-circuit does not bloat binary blocks or starve q9 splits and context16" {
+  // 1) Binary-like >= 8192-byte block where all 8 UTF-8 context buckets are
+  // populated, yet uniform byte distribution makes 8 UTF-8 trees strictly
+  // larger than a single weighted literal tree.
+  let bin = FixedArray::make(9000, b'\x00')
+  let mut seed : UInt32 = 42
+  for i in 0..<bin.length() {
+    seed = seed * 1664525U + 1013904223U
+    bin[i] = (seed >> 24).reinterpret_as_int().to_byte()
+  }
+  let bin_cmds : Array[BrotliEncodeCommand] = [
+    brotli_make_encode_command(0, 8996, 4, 4, true),
+  ]
+  let ctx8_bin = match
+    brotli_write_context8_lz77_metablock(bin, bin_cmds, true, 0, 0) {
+    Some(w) => w
+    None => fail("expected all 8 context buckets populated on binary input")
+  }
+  let ctx16_bin = match
+    brotli_write_context16_lz77_metablock(bin, bin_cmds, true, 0, 0) {
+    Some(w) => w
+    None => fail("expected all 16 context buckets populated on binary input")
+  }
+  let best_q2_bin = brotli_write_best_lz77_metablock(
+    bin, bin_cmds, true, 2, true, 0, 0,
+  )
+  let best_q4_bin = brotli_write_best_lz77_metablock(
+    bin, bin_cmds, true, 4, true, 0, 0,
+  )
+  let best_q9_bin = brotli_write_best_lz77_metablock(
+    bin, bin_cmds, true, 9, true, 0, 0,
+  )
+  assert_true(best_q2_bin.bit_pos < ctx16_bin.bit_pos)
+  assert_true(best_q4_bin.bit_pos < ctx8_bin.bit_pos)
+  assert_true(best_q9_bin.bit_pos < ctx8_bin.bit_pos)
+
+  // 2) Rich 16-context UTF-8 >= 8192-byte block where each of the 16 context
+  // buckets maps to a distinct literal byte -> context16 beats context8 at q9.
+  let previous_2 : FixedArray[Int32] = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  ]
+  let previous_1 : FixedArray[Int32] = [
+    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+  ]
+  let found = FixedArray::make(16, false)
+  for p2 in 0..<256 {
+    for p1 in 0..<256 {
+      let tree = brotli_utf8_context_tree16(
+        brotli_literal_context_id(2, p1, p2),
+      )
+      if !found[tree] {
+        found[tree] = true
+        previous_2[tree] = p2
+        previous_1[tree] = p1
+      }
+    }
+  }
+  let ctx16_input = FixedArray::make(16 * 3 * 200, b'\x00')
+  let mut off = 0
+  for _ in 0..<200 {
+    for tree in 0..<16 {
+      ctx16_input[off] = previous_2[tree].to_byte()
+      ctx16_input[off + 1] = previous_1[tree].to_byte()
+      ctx16_input[off + 2] = (97 + tree).to_byte()
+      off += 3
+    }
+  }
+  let ctx16_cmds : Array[BrotliEncodeCommand] = [
+    brotli_make_encode_command(0, ctx16_input.length() - 4, 4, 4, true),
+  ]
+  let ctx8_16 = match
+    brotli_write_context8_lz77_metablock(ctx16_input, ctx16_cmds, true, 0, 0) {
+    Some(w) => w
+    None => fail("expected context8 on 16-context input")
+  }
+  let best_q9_16 = brotli_write_best_lz77_metablock(
+    ctx16_input, ctx16_cmds, true, 9, true, 0, 0,
+  )
+  assert_true(best_q9_16.bit_pos < ctx8_16.bit_pos)
+  // Verify the chosen q9 bitstream decodes back cleanly.
+  let encoded = BrotliBitWriter::new(16 + best_q9_16.byte_len())
+  brotli_encode_window_bits(encoded, 22)
+  encoded.write_from_bits(best_q9_16.buf, best_q9_16.bit_pos)
+  let decoded = @decode.unbrotli_sync(encoded.finish())
+  assert_eq(decoded.length(), ctx16_input.length())
+  for i in 0..<(ctx16_input.length() - 4) {
+    assert_eq(decoded[i], ctx16_input[i])
+  }
+
+  // 3) Mixed-phase >= 8192-byte block at q9 where context8 IS beneficial
+  // (saving > 0) yet a literal/command block split beats context8 decisively.
+  // Both halves use lowercase consonants (same UTF-8 context bucket) with
+  // disjoint alphabets, plus a small prefix populating all 8 UTF-8 buckets.
+  let mixed = FixedArray::make(10000, b'\x00')
+  let mut pos = 0
+  // Populate all 8 UTF-8 context buckets with a tiny predictable prefix so
+  // context8 has positive saving vs single-tree weighted.
+  for _ in 0..<24 {
+    for tree in 0..<8 {
+      let src = tree * 2
+      mixed[pos] = previous_2[src].to_byte()
+      mixed[pos + 1] = previous_1[src].to_byte()
+      mixed[pos + 2] = (65 + tree).to_byte()
+      pos += 3
+    }
+  }
+  // Phase 1: two lowercase consonants ('b', 'c') — both map to UTF-8 context
+  // tree 7, so context8 merges Phase 1 and Phase 2 into one 4-symbol bucket.
+  while pos < 5000 {
+    mixed[pos] = if (pos & 1) == 0 { b'b' } else { b'c' }
+    pos += 1
+  }
+  // Phase 2: two distinct lowercase consonants ('d', 'f') — also UTF-8 context
+  // tree 7, so a 2-block literal split saves ~1 bit/literal (~4,500+ bits)
+  // over context8.
+  while pos < mixed.length() {
+    mixed[pos] = if (pos & 1) == 0 { b'd' } else { b'f' }
+    pos += 1
+  }
+  let mixed_cmds : Array[BrotliEncodeCommand] = [
+    brotli_make_encode_command(0, mixed.length() - 4, 4, 4, true),
+  ]
+  let ctx8_mixed = match
+    brotli_write_context8_lz77_metablock_if_beneficial(
+      mixed, mixed_cmds, true, 0, 0, 0,
+    ) {
+    Some(c) => c
+    None => fail("expected context8 to have positive saving on mixed block")
+  }
+  assert_true(ctx8_mixed.saving > 0)
+  let best_q9_mixed = brotli_write_best_lz77_metablock(
+    mixed, mixed_cmds, true, 9, true, 0, 0,
+  )
+  assert_true(best_q9_mixed.bit_pos < ctx8_mixed.writer.bit_pos)
+  let encoded_mixed = BrotliBitWriter::new(16 + best_q9_mixed.byte_len())
+  brotli_encode_window_bits(encoded_mixed, 22)
+  encoded_mixed.write_from_bits(best_q9_mixed.buf, best_q9_mixed.bit_pos)
+  let decoded_mixed = @decode.unbrotli_sync(encoded_mixed.finish())
+  assert_eq(decoded_mixed.length(), mixed.length())
+  for i in 0..<(mixed.length() - 4) {
+    assert_eq(decoded_mixed[i], mixed[i])
+  }
 }
