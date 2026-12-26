@@ -78,9 +78,7 @@ def write-package [dir: string, import_path: string]: nothing -> nothing {
     $"  \"($import_path)\""
     "}"
     ""
-    "options("
-    "  \"is-main\": true,"
-    ")"
+    "pkgtype(kind: \"executable\")"
     ""
   ]
 }

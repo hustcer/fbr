@@ -80,12 +80,11 @@ def write-placeholder-temp-test [path: string]: nothing -> nothing {
 def write-placeholder-main-package []: nothing -> nothing {
   mkdir $temp_main_dir
   [
-    "options("
-    "  \"is-main\": true,"
-    ")"
+    "pkgtype(kind: \"executable\")"
     ""
   ] | str join (char newline) | save --force $temp_main_pkg
   [
+    "///|"
     "fn main {"
     "  ()"
     "}"
@@ -256,9 +255,7 @@ const pkg = `import {
   "hustcer/fbr",
 }
 
-options(
-  "is-main": true,
-)
+pkgtype(kind: "executable")
 `;
 const content = `${nativePrelude}///|
 fn main {
