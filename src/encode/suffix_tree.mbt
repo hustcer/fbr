@@ -43,32 +43,105 @@ fn brotli_bounded_suffix_tree_insert(
   if root < 0 {
     return position
   }
+  let mut new_root = root
+  let mut parent = -1
+  let mut parent_is_left = false
   let mut node = root
   let mut checks = 0
   let max_insert_checks = config.max_match_checks * 2
-  while checks < max_insert_checks {
+  while node >= 0 && checks < max_insert_checks {
+    // Lazily evict expired nodes along the search path (0-, 1-, or 2-child
+    // BST deletion using pure pointer walks and zero byte comparisons). Each
+    // node can be evicted at most once over the entire input, and Hibbard
+    // deletion never increases the depth of remaining nodes, keeping
+    // small-window trees from accumulating deep expired ancestor chains.
+    if position - node > config.max_backward_distance {
+      let left = left_child[node]
+      let right = right_child[node]
+      let replacement = if left < 0 {
+        right
+      } else if right < 0 {
+        left
+      } else {
+        let mut succ_parent = node
+        let mut succ = right
+        while left_child[succ] >= 0 {
+          succ_parent = succ
+          succ = left_child[succ]
+        }
+        if succ_parent != node {
+          left_child[succ_parent] = right_child[succ]
+          right_child[succ] = right
+        }
+        left_child[succ] = left
+        succ
+      }
+      left_child[node] = -1
+      right_child[node] = -1
+      if parent < 0 {
+        new_root = replacement
+      } else if parent_is_left {
+        left_child[parent] = replacement
+      } else {
+        right_child[parent] = replacement
+      }
+      node = replacement
+      continue
+    }
     let (_, compare) = brotli_suffix_tree_compare(
       data,
       position,
       node,
       config.max_match_length,
     )
-    if compare < 0 {
+    if compare == 0 {
+      // `position` shares the full `max_match_length` prefix with `node` and
+      // is strictly newer, so it dominates `node` for every future query and
+      // preserves the exact BST ordering for both subtrees. Replace in-place
+      // instead of growing a right-skewed chain of equal suffixes.
+      left_child[position] = left_child[node]
+      right_child[position] = right_child[node]
+      if node != position {
+        left_child[node] = -1
+        right_child[node] = -1
+      }
+      if parent < 0 {
+        return position
+      } else if parent_is_left {
+        left_child[parent] = position
+      } else {
+        right_child[parent] = position
+      }
+      return new_root
+    } else if compare < 0 {
       if left_child[node] < 0 {
         left_child[node] = position
-        return root
+        return new_root
       }
+      parent = node
+      parent_is_left = true
       node = left_child[node]
     } else {
       if right_child[node] < 0 {
         right_child[node] = position
-        return root
+        return new_root
       }
+      parent = node
+      parent_is_left = false
       node = right_child[node]
     }
     checks += 1
   }
-  root
+  if node < 0 {
+    if parent < 0 {
+      return position
+    } else if parent_is_left {
+      left_child[parent] = position
+    } else {
+      right_child[parent] = position
+    }
+  }
+  new_root
 }
 
 ///|
@@ -84,8 +157,14 @@ fn brotli_bounded_suffix_tree_collect_matches(
   start : Int32,
 ) -> Unit {
   let mut node = root
-  let mut checks = 0
-  while node >= 0 && checks < config.max_match_checks {
+  let mut in_window_checks = 0
+  let mut visited = 0
+  // `insert` allows a leaf at depth `max_match_checks * 2`, so a full
+  // root-to-leaf path can contain `max_match_checks * 2 + 1` nodes.
+  let max_visits = config.max_match_checks * 2 + 1
+  while node >= 0 &&
+        in_window_checks < config.max_match_checks &&
+        visited < max_visits {
     let (match_length, compare) = brotli_suffix_tree_compare(
       data,
       position,
@@ -103,17 +182,18 @@ fn brotli_bounded_suffix_tree_collect_matches(
         distance,
         config.min_match_length,
       )
+      in_window_checks += 1
     }
+    visited += 1
     if compare < 0 {
       node = left_child[node]
     } else if compare > 0 || !in_window {
-      // Equal suffixes are inserted on the right. An expired node may still
-      // have a more recent, usable match below it.
+      // Equal suffixes live on the right in pre-existing / synthetic trees;
+      // an expired node may still have a more recent, usable match below it.
       node = right_child[node]
     } else {
       return
     }
-    checks += 1
   }
 }
 

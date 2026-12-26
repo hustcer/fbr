@@ -11,6 +11,7 @@ priv struct BrotliHashConfig {
   lazy_lookahead : Int32
   scan_step : Int32
   max_commands : Int32
+  scale_commands_by_mib : Bool
   max_input_length : Int32
   min_copy_ratio_percent : Int32
   require_dense_match_density : Bool
@@ -59,6 +60,7 @@ fn brotli_hash_config_for_quality(
     lazy_lookahead: brotli_greedy_lazy_lookahead_for_quality(quality, 3),
     scan_step: 1,
     max_commands: 1200,
+    scale_commands_by_mib: false,
     max_input_length: 1048576,
     min_copy_ratio_percent: 0,
     require_dense_match_density: true,
@@ -116,6 +118,7 @@ fn brotli_natural_hash_config_for_quality(
     } else {
       52000
     },
+    scale_commands_by_mib: quality != 3 && max_input_length > 1048576,
     max_input_length,
     min_copy_ratio_percent: 12,
     require_dense_match_density: false,
@@ -163,6 +166,7 @@ fn brotli_high_quality_hash_config_for_quality(
     lazy_lookahead,
     scan_step: 1,
     max_commands,
+    scale_commands_by_mib: quality == 9,
     max_input_length: if quality == 9 {
       2097152
     } else {
@@ -188,10 +192,12 @@ fn brotli_intermediate_hash_config_for_quality(
   } else {
     32
   }
-  let max_commands = if quality <= 4 {
-    100000
-  } else if quality <= 6 {
-    180000
+  let min_match_length = if quality <= 4 { 6 } else { 5 }
+  // Budget per MiB so every minimum-length copy fits without discarding
+  // compressible 1 MiB or 2 MiB parses (q4: 174,763; q5..q6: 209,716;
+  // q7..q8 keep 240,000).
+  let max_commands = if quality <= 6 {
+    1048576 / min_match_length + 1
   } else {
     240000
   }
@@ -202,17 +208,14 @@ fn brotli_intermediate_hash_config_for_quality(
     max_match_checks,
     max_match_length: 16384,
     max_backward_distance: (1 << window_bits) - @common.brotli_window_gap,
-    min_match_length: if quality <= 4 {
-      6
-    } else {
-      5
-    },
+    min_match_length,
     max_distance_cache_codes: brotli_greedy_distance_cache_codes_for_quality(
       quality, @common.brotli_num_distance_short_codes,
     ),
     lazy_lookahead: brotli_greedy_lazy_lookahead_for_quality(quality, 3),
     scan_step: 1,
     max_commands,
+    scale_commands_by_mib: true,
     max_input_length: 2097152,
     min_copy_ratio_percent: 12,
     require_dense_match_density: false,
@@ -236,6 +239,7 @@ fn brotli_four_byte_hash_config(config : BrotliHashConfig) -> BrotliHashConfig {
     lazy_lookahead: config.lazy_lookahead,
     scan_step: config.scan_step,
     max_commands: config.max_commands,
+    scale_commands_by_mib: config.scale_commands_by_mib,
     max_input_length: config.max_input_length,
     min_copy_ratio_percent: config.min_copy_ratio_percent,
     require_dense_match_density: config.require_dense_match_density,
@@ -267,12 +271,10 @@ fn brotli_effective_max_commands(
   config : BrotliHashConfig,
   data_length : Int32,
 ) -> Int32 {
-  // Profiles with a per-MiB budget scale it for larger chunks, so combining
-  // two chunks does not discard a parse. q3 already budgets for all copies
-  // in its largest supported block and needs no further scaling.
-  if config.max_input_length > 1048576 &&
-    config.max_commands < 300000 &&
-    data_length > 1048576 {
+  // Profiles flagged with `scale_commands_by_mib` hold a per-MiB budget and
+  // scale it for multi-MiB chunks so combining chunks does not discard a
+  // parse. Full-block budgets (such as q3) opt out explicitly.
+  if config.scale_commands_by_mib && data_length > 1048576 {
     config.max_commands * ((data_length + 1048575) / 1048576)
   } else {
     config.max_commands

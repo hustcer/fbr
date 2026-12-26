@@ -28,11 +28,10 @@ test "short matches respect the requested window at every quality" {
 }
 
 ///|
-test "q3 short matches do not discard a compressible block at the command limit" {
+test "q3 and q4 short matches do not discard a compressible block at the command limit" {
   // Each unique record offers a 6..9-byte copy, followed by a long zero tail.
-  // The former 52,000-command cap discarded the entire 700,000-byte parse.
-  // The larger case also crosses the 2 MiB chunk boundary and the former
-  // doubled command cap for large blocks.
+  // The former 52,000-command cap (q3) and 100,000-per-MiB cap (q4) discarded
+  // the parse on large blocks with 200,000+ short copies.
   for case in [(60000, 700000), (200000, 2200000)] {
     let (records, size) = case
     let data = FixedArray::make(size, b'\x00')
@@ -44,16 +43,18 @@ test "q3 short matches do not discard a compressible block at the command limit"
         data[i * 10 + 6 + j] = ((i >> (24 - j * 8)) & 255).to_byte()
       }
     }
-    let compressed = @fbr.brotli_sync(data, opts={
-      ..@fbr.BrotliOptions::default(),
-      quality: 3,
-    })
-    let decoded = @fbr.unbrotli_sync(compressed)
-    assert_eq(decoded.length(), data.length())
-    for i in 0..<data.length() {
-      assert_eq(decoded[i], data[i])
+    for quality in [3, 4] {
+      let compressed = @fbr.brotli_sync(data, opts={
+        ..@fbr.BrotliOptions::default(),
+        quality,
+      })
+      let decoded = @fbr.unbrotli_sync(compressed)
+      assert_eq(decoded.length(), data.length())
+      for i in 0..<data.length() {
+        assert_eq(decoded[i], data[i])
+      }
+      // The previous min=10 profile emitted 327,561 bytes on the 700 KB case.
+      assert_true(compressed.length() < size * 4 / 7)
     }
-    // The previous min=10 profile emitted 327,561 bytes on the 700 KB case.
-    assert_true(compressed.length() < size * 4 / 7)
   }
 }

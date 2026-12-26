@@ -3034,6 +3034,7 @@ fn brotli_bounded_shortest_path_config(
     // silently fall back to the greedy path and emit byte-identical output to
     // q10 for every input between 128 KiB and 1 MiB.
     max_commands: 1048576,
+    scale_commands_by_mib: false,
     max_input_length: 1048576,
     min_copy_ratio_percent: 8,
     require_dense_match_density: false,

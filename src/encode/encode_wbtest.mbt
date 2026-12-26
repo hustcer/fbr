@@ -2319,3 +2319,235 @@ test "q3 natural profile searches shorter matches than q1/q2" {
   assert_eq(brotli_natural_hash_config_for_quality(2).min_match_length, 10)
   assert_eq(brotli_natural_hash_config_for_quality(3).min_match_length, 6)
 }
+
+///|
+test "command budget scaling uses explicit per-MiB flag across qualities" {
+  let q3 = brotli_natural_hash_config_for_quality(3)
+  assert_false(q3.scale_commands_by_mib)
+  assert_eq(brotli_effective_max_commands(q3, 2097152), q3.max_commands)
+  assert_true(q3.max_commands >= 2097152 / q3.min_match_length + 1)
+
+  for quality in 4..<=8 {
+    let intermediate = brotli_intermediate_hash_config_for_quality(quality)
+    assert_true(intermediate.scale_commands_by_mib)
+    assert_true(
+      brotli_effective_max_commands(intermediate, 1048576) >=
+      1048576 / intermediate.min_match_length + 1,
+    )
+    assert_true(
+      brotli_effective_max_commands(intermediate, 2097152) >=
+      2097152 / intermediate.min_match_length + 1,
+    )
+  }
+
+  let q9 = brotli_high_quality_hash_config_for_quality(9)
+  assert_true(q9.scale_commands_by_mib)
+  assert_eq(brotli_effective_max_commands(q9, 1048576), 300000)
+  assert_eq(brotli_effective_max_commands(q9, 1048577), 600000)
+  assert_eq(brotli_effective_max_commands(q9, 2097152), 600000)
+
+  let q10 = brotli_high_quality_hash_config_for_quality(10)
+  assert_false(q10.scale_commands_by_mib)
+  assert_eq(brotli_effective_max_commands(q10, 2097152), q10.max_commands)
+
+  assert_false(brotli_four_byte_hash_config(q3).scale_commands_by_mib)
+  assert_true(brotli_four_byte_hash_config(q9).scale_commands_by_mib)
+  assert_false(brotli_bounded_shortest_path_config(q10).scale_commands_by_mib)
+}
+
+///|
+test "command stream bit estimator scores entropy, distance codes, and extra bits" {
+  let data = FixedArray::make(256, b'\x00')
+  for i in 0..<256 {
+    data[i] = i.to_byte()
+  }
+  // Single command with zero literals and implicit distance-0: single command
+  // symbol costs 0 Huffman bits, no distance symbol is emitted, so the score
+  // equals the command's exact insert + copy extra bits.
+  let single_copy = brotli_make_encode_command_with_distance_code(
+    0, 0, 20, 4, 0,
+  )
+  assert_false(brotli_command_uses_distance_symbol(single_copy))
+  let single_copy_stream : Array[BrotliEncodeCommand] = [single_copy]
+  assert_eq(
+    brotli_estimate_command_stream_bits(data, single_copy_stream),
+    single_copy.command.insert_extra_bits + single_copy.command.copy_extra_bits,
+  )
+
+  // Explicit long-distance command adds distance extra bits over implicit distance-0.
+  let long_distance_copy = brotli_make_encode_command_with_distance_code(
+    0, 0, 20, 200, 215,
+  )
+  assert_true(brotli_command_uses_distance_symbol(long_distance_copy))
+  let long_distance_stream : Array[BrotliEncodeCommand] = [long_distance_copy]
+  assert_eq(
+    brotli_estimate_command_stream_bits(data, long_distance_stream),
+    long_distance_copy.command.insert_extra_bits +
+    long_distance_copy.command.copy_extra_bits +
+    long_distance_copy.distance_prefix.insert_extra_bits,
+  )
+  assert_true(
+    brotli_estimate_command_stream_bits(data, single_copy_stream) <
+    brotli_estimate_command_stream_bits(data, long_distance_stream),
+  )
+
+  // Uniform 256-byte literals score much higher than a repeated-byte stream
+  // (where 1 unique literal symbol has 0 Huffman bits) or a copy stream.
+  let literal_only : Array[BrotliEncodeCommand] = [
+    brotli_make_encode_command(0, 256, 0, 0, false),
+  ]
+  let repeated = FixedArray::make(256, b'A')
+  let uniform_bits = brotli_estimate_command_stream_bits(data, literal_only)
+  let repeated_bits = brotli_estimate_command_stream_bits(
+    repeated, literal_only,
+  )
+  assert_eq(repeated_bits, literal_only[0].command.insert_extra_bits)
+  assert_true(uniform_bits >= 256 * 8)
+  assert_true(repeated_bits < uniform_bits)
+
+  // Multi-command streams exercise command and distance Huffman histograms:
+  // two identical (command, distance) symbols cost 0 Huffman bits, while two
+  // distinct command symbols or two distinct 0-extra-bit distance codes add
+  // 1 Huffman bit per occurrence (+2 bits).
+  let copy_len8_d1 = brotli_make_encode_command_with_distance_code(
+    0, 0, 8, 11, 1,
+  )
+  let copy_len8_d2 = brotli_make_encode_command_with_distance_code(
+    0, 0, 8, 15, 2,
+  )
+  let copy_len9_d1 = brotli_make_encode_command_with_distance_code(
+    0, 0, 9, 11, 1,
+  )
+  assert_eq(copy_len8_d1.command.symbol, copy_len8_d2.command.symbol)
+  assert_true(copy_len8_d1.command.symbol != copy_len9_d1.command.symbol)
+  assert_eq(copy_len8_d1.command.copy_extra_bits, 0)
+  assert_eq(copy_len9_d1.command.copy_extra_bits, 0)
+  assert_eq(copy_len8_d1.distance_prefix.insert_extra_bits, 0)
+  assert_eq(copy_len8_d2.distance_prefix.insert_extra_bits, 0)
+  let same_both = brotli_estimate_command_stream_bits(data, [
+    copy_len8_d1, copy_len8_d1,
+  ])
+  let distinct_distance = brotli_estimate_command_stream_bits(data, [
+    copy_len8_d1, copy_len8_d2,
+  ])
+  let distinct_command = brotli_estimate_command_stream_bits(data, [
+    copy_len8_d1, copy_len9_d1,
+  ])
+  assert_eq(same_both, 0)
+  assert_eq(distinct_distance, 2)
+  assert_eq(distinct_command, 2)
+}
+
+///|
+test "estimated candidate pickers handle option cases, winner selection, and ties" {
+  let data = FixedArray::make(128, b'\x00')
+  for i in 0..<128 {
+    data[i] = i.to_byte()
+  }
+  let cheap_cmds : Array[BrotliEncodeCommand] = [
+    brotli_make_encode_command_with_distance_code(0, 4, 124, 4, 1),
+  ]
+  let expensive_cmds : Array[BrotliEncodeCommand] = [
+    brotli_make_encode_command(0, 128, 0, 0, false),
+  ]
+  let tie_cmds_a : Array[BrotliEncodeCommand] = [
+    brotli_make_encode_command_with_distance_code(0, 4, 20, 4, 0),
+  ]
+  let tie_cmds_b : Array[BrotliEncodeCommand] = [
+    brotli_make_encode_command_with_distance_code(4, 4, 20, 4, 0),
+  ]
+  assert_eq(
+    brotli_estimate_command_stream_bits(data, tie_cmds_a),
+    brotli_estimate_command_stream_bits(data, tie_cmds_b),
+  )
+
+  // Plain command-array picker: None/Some handling, lower-cost winner, and
+  // tie-break keeping `first`.
+  assert_true(brotli_pick_estimated_commands(data, None, None) is None)
+  match brotli_pick_estimated_commands(data, Some(cheap_cmds), None) {
+    Some(picked) => assert_true(physical_equal(picked, cheap_cmds))
+    None => fail("expected first commands when second is None")
+  }
+  match brotli_pick_estimated_commands(data, None, Some(cheap_cmds)) {
+    Some(picked) => assert_true(physical_equal(picked, cheap_cmds))
+    None => fail("expected second commands when first is None")
+  }
+  match
+    brotli_pick_estimated_commands(data, Some(expensive_cmds), Some(cheap_cmds)) {
+    Some(picked) => assert_true(physical_equal(picked, cheap_cmds))
+    None => fail("expected lower-cost second commands to win")
+  }
+  match
+    brotli_pick_estimated_commands(data, Some(cheap_cmds), Some(expensive_cmds)) {
+    Some(picked) => assert_true(physical_equal(picked, cheap_cmds))
+    None => fail("expected lower-cost first commands to win")
+  }
+  match
+    brotli_pick_estimated_commands(data, Some(tie_cmds_a), Some(tie_cmds_b)) {
+    Some(picked) => assert_true(physical_equal(picked, tie_cmds_a))
+    None => fail("expected tie to keep first commands")
+  }
+
+  // Command-candidate picker: also preserves the chosen candidate's cache.
+  let cand_cheap : BrotliCommandCandidate = {
+    commands: cheap_cmds,
+    distance_cache: [4, 11, 15, 16],
+  }
+  let cand_expensive : BrotliCommandCandidate = {
+    commands: expensive_cmds,
+    distance_cache: [9, 8, 7, 6],
+  }
+  let cand_tie_a : BrotliCommandCandidate = {
+    commands: tie_cmds_a,
+    distance_cache: [1, 2, 3, 4],
+  }
+  let cand_tie_b : BrotliCommandCandidate = {
+    commands: tie_cmds_b,
+    distance_cache: [5, 6, 7, 8],
+  }
+  assert_true(brotli_pick_estimated_command_candidate(data, None, None) is None)
+  match brotli_pick_estimated_command_candidate(data, Some(cand_cheap), None) {
+    Some(picked) => assert_eq(picked.distance_cache[0], 4)
+    None => fail("expected first candidate when second is None")
+  }
+  match brotli_pick_estimated_command_candidate(data, None, Some(cand_cheap)) {
+    Some(picked) => assert_eq(picked.distance_cache[0], 4)
+    None => fail("expected second candidate when first is None")
+  }
+  match
+    brotli_pick_estimated_command_candidate(
+      data,
+      Some(cand_expensive),
+      Some(cand_cheap),
+    ) {
+    Some(picked) => {
+      assert_true(physical_equal(picked.commands, cheap_cmds))
+      assert_eq(picked.distance_cache[0], 4)
+    }
+    None => fail("expected lower-cost second candidate to win")
+  }
+  match
+    brotli_pick_estimated_command_candidate(
+      data,
+      Some(cand_cheap),
+      Some(cand_expensive),
+    ) {
+    Some(picked) => {
+      assert_true(physical_equal(picked.commands, cheap_cmds))
+      assert_eq(picked.distance_cache[0], 4)
+    }
+    None => fail("expected lower-cost first candidate to win")
+  }
+  match
+    brotli_pick_estimated_command_candidate(
+      data,
+      Some(cand_tie_a),
+      Some(cand_tie_b),
+    ) {
+    Some(picked) => {
+      assert_true(physical_equal(picked.commands, tie_cmds_a))
+      assert_eq(picked.distance_cache[0], 1)
+    }
+    None => fail("expected tie to keep first candidate")
+  }
+}
